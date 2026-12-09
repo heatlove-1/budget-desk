@@ -125,6 +125,7 @@ button{cursor:pointer;font-weight:600}button:focus-visible,select:focus-visible,
   <div class="mut">카드 정보를 채우면 예산 이동 판단이 정확해져요. 정책사업·단위사업·세부사업은 에듀파인 사업관리카드 화면에 있는 이름 그대로 적어 주세요.</div>
   <div class="meta" id="meta"></div>
   <div id="snapBox" class="mut" hidden></div>
+  <div id="stageBox"></div>
   <div class="scroll"><table class="tree" id="tree"><thead><tr><th>사업항목 · 산출기초</th><th>원가통계목</th><th class="num">예산현액</th><th class="num">집행</th><th class="num">잔액</th><th class="num">집행률</th><th></th></tr></thead><tbody></tbody></table></div>
 </div></section>
 
@@ -283,6 +284,23 @@ const leaves=(groups)=>{const out=[];const walk=(n,path,mok)=>{if(n.code)out.pus
 const strip=s=>s.replace(/^(\d+\.|[가-힣]\.|\d+\))\s*/,'');
 const finger=t=>new Set(leaves(t.groups).map(l=>l.code+'|'+strip(l.label)));
 
+/* ---------- 추경 단계 (산출기초 꼬리표 해석) ---------- */
+function lineWon(x){const t=x.replace(/=\s*[\d,]*\s*원?\s*$/,'');let sum=0,hit=false;const re=/(\d[\d,]*(?:\.\d+)?)\s*원((?:\s*[×xX*]\s*\d[\d,]*(?:\.\d+)?\s*[^\d×xX*\s,()=]*)*)/g;let m;
+  while((m=re.exec(t))){hit=true;let v=num(m[1]);(m[2].match(/\d[\d,]*(?:\.\d+)?/g)||[]).forEach(q=>v*=num(q));sum+=v}
+  if(!hit){const p=t.match(/^\s*([\d,]+(?:\.\d+)?)\s*$/);if(p)return num(p[1])}return hit?Math.round(sum):null}
+function stagesOf(l){const by={},adj=[];let unk=false;
+  String(l.basis||'').split('\n').map(x=>x.trim()).filter(Boolean).forEach(x=>{const m=x.match(/^\[([^\]]+)\]\s*(.*)$/);const tag=m?m[1].replace(/\s/g,''):'',rest=m?m[2]:x;const v=lineWon(rest);
+    if(!tag){if(v!=null)by['본예산']=(by['본예산']||0)+v;else unk=true;return}
+    const ch=tag.match(/^(\d*)\s*차?\s*추경(\d*)$|^추경(\d*)$/);
+    if(/추경/.test(tag)&&!/[증감]$/.test(tag)){const n=(tag.match(/\d+/)||['1'])[0];const k='추경'+n;if(v!=null)by[k]=(by[k]||0)+v;else unk=true;return}
+    if(/[증감]$/.test(tag)&&v!=null){adj.push({tag,v:tag.endsWith('감')?-v:v});return}
+    unk=true});
+  return {by,adj,adjSum:adj.reduce((a,x)=>a+x.v,0),unk}}
+const stageKeys=list=>{const ks=new Set();list.forEach(x=>Object.keys(x.st.by).forEach(k=>ks.add(k)));return [...ks].sort((a,b)=>(a==='본예산'?0:+a.slice(2))-(b==='본예산'?0:+b.slice(2)))};
+const stageName=k=>k==='본예산'?'본예산':k.slice(2)+'차 추경';
+function cardStages(c){const L=leaves(latest(c).groups).map(l=>({l,st:stagesOf(l)}));const K=stageKeys(L);
+  L.forEach(x=>{let last=0;x.col={};K.forEach(k=>{if(x.st.by[k]!=null)last=x.st.by[k];x.col[k]=last});x.calc=last+x.st.adjSum;x.ok=Math.abs(x.calc-x.l.bud)<1});
+  const tot={};K.forEach(k=>tot[k]=L.reduce((a,x)=>a+x.col[k],0));return {L,K,tot,adj:L.reduce((a,x)=>a+x.st.adjSum,0),bad:L.filter(x=>!x.ok).length}}
 /* ---------- 상태 ---------- */
 let st={fy:new Date().getFullYear(),plans:[],plan:null,cards:[],sel:null,mine:false,from:'',to:'',docSel:[]};
 function save(){try{localStorage.setItem(KEY,JSON.stringify({cards:st.cards,docSel:st.docSel,plans:st.plans,fy:st.fy}))}catch(e){}}
@@ -323,7 +341,7 @@ function renderCards(){
     let d='<span class="mut">첫 기록</span>';if(p){const dc=x.com-p.total.com,db=x.bud-p.total.bud;d=(dc?`<span class="dlt up">집행 +${esc(big(dc))}원</span>`:'<span class="dlt mut">집행 변동 없음</span>')+(db?`<br><span class="dlt">예산 ${db>0?'+':''}${esc(big(db))}원</span>`:'')+`<div class="mut" style="font-size:12px">${esc(p.at)} 대비</div>`}
     const low=x.bud>0&&r<50?'<span class="tag w">집행 부진</span>':'';
     return `<tr data-id="${esc(c.id)}"${st.sel===c.id?' style="background:var(--soft)"':''}><td><button class="star" data-star="${esc(c.id)}" aria-pressed="${c.mine}" aria-label="내 예산 표시">★</button></td>
-    <td class="nm"><b>${esc(c.name)}</b><div class="mut">${esc(c.detail||'세부사업 미입력')}${c.owner?' · '+esc(c.owner):''}</div>${flags(c)}${low}</td>
+    <td class="nm"><b>${esc(c.name)}</b><div class="mut">${esc(c.detail||'세부사업 미입력')}${c.owner?' · '+esc(c.owner):''}</div>${(()=>{const S=cardStages(c);if(S.K.length<2&&!S.adj&&!S.bad)return '';return `<div class="mut" style="font-size:13px">${S.K.map(k=>esc(stageName(k))+' '+esc(big(S.tot[k]))).join(' → ')}${S.adj?` · 변경 ${S.adj>0?'+':''}${esc(big(S.adj))}`:''}</div>`+(S.bad?`<span class="tag w">단계 계산 ${S.bad}곳 다름</span>`:'')})()}${flags(c)}${low}</td>
     <td class="num">${won(x.bud)}</td><td class="num">${won(x.com)}</td><td class="num"><b>${won(x.rem)}</b></td><td><span class="num">${r}%</span>${barHTML(x)}</td><td>${d}</td></tr>`}).join('');
 }
 
@@ -342,6 +360,11 @@ function renderDetail(){
     n.kids.forEach(walk)};
   s.groups.forEach(g=>{rows.push(`<tr class="g"><td colspan="2">${g.mok?'['+esc(g.mok)+'] ':''}${esc(g.label)}</td><td class="num">${won(g.bud)}</td><td class="num">${won(g.com)}</td><td class="num">${won(g.rem)}</td><td class="num">${pct(g.com,g.bud)}%</td><td></td></tr>`);g.kids.forEach(walk)});
   $('#tree tbody').innerHTML=rows.join('');
+  {const S=cardStages(c);const d=(a,b)=>a===b?'':`<div class="dlt ${a>b?'up':''}" style="${a<b?'color:var(--ok)':''}">${a>b?'+':''}${won(a-b)}</div>`;
+   $('#stageBox').innerHTML=`<h3 style="margin:4px 0 6px">추경 단계별 예산</h3><div class="mut" style="margin-bottom:8px">산출기초의 꼬리표로 계산했어요. 꼬리표 없는 줄은 본예산, [추경N] 줄은 그 추경 뒤 금액, [변경사용증·감]은 늘고 준 금액이에요.</div>`+
+   `<div class="scroll" style="margin-bottom:22px"><table class="tree" style="min-width:${560+S.K.length*130}px"><thead><tr><th>항목</th>${S.K.map(k=>`<th class="num">${esc(stageName(k))}</th>`).join('')}<th class="num">변경사용 등</th><th class="num">계산 결과</th><th class="num">예산현액</th><th>확인</th></tr></thead><tbody>`+
+   S.L.map(x=>`<tr><td>${esc((x.l.level>=3&&x.l.path.length?strip(x.l.path[x.l.path.length-1])+' ':'')+strip(x.l.label))}<div class="mut" style="font-size:13px">${esc(x.l.codeName)}</div></td>${S.K.map((k,i)=>`<td class="num">${won(x.col[k])}${i?d(x.col[k],x.col[S.K[i-1]]):''}</td>`).join('')}<td class="num">${x.st.adjSum?(x.st.adjSum>0?'+':'')+won(x.st.adjSum):'–'}${x.st.adj.length?`<div class="mut" style="font-size:12px">${esc(x.st.adj.map(a=>a.tag).join(', '))}</div>`:''}</td><td class="num">${won(x.calc)}</td><td class="num"><b>${won(x.l.bud)}</b></td><td>${x.ok?'<span class="ok" style="font-size:14px">일치</span>':`<span class="tag w">차이 ${esc(won(x.l.bud-x.calc))}</span>`}${x.st.unk?'<div class="mut" style="font-size:12px">해석 못 한 줄 있음</div>':''}</td></tr>`).join('')+
+   `</tbody><tfoot><tr class="g"><td><b>합계</b></td>${S.K.map((k,i)=>`<td class="num"><b>${won(S.tot[k])}</b>${i?d(S.tot[k],S.tot[S.K[i-1]]):''}</td>`).join('')}<td class="num"><b>${S.adj?(S.adj>0?'+':'')+won(S.adj):'–'}</b></td><td class="num"><b>${won(S.L.reduce((a,x)=>a+x.calc,0))}</b></td><td class="num"><b>${won(latest(c).total.bud)}</b></td><td>${S.bad?`<span class="tag w">${S.bad}곳 다름</span>`:'<span class="ok" style="font-size:14px">모두 일치</span>'}</td></tr></tfoot></table></div>`}
   $('#snapBox').innerHTML='업로드 기록: '+c.snaps.map(x=>`${esc(x.at)} (집행 ${esc(big(x.total.com))}원)`).join(' → ');
 }
 
@@ -707,7 +730,7 @@ function renderEd(){
   <h3>Ⅲ 예산 계획 <span class="r">단위: 천원</span></h3>
   <div class="chk" style="margin-bottom:8px"><span class="mut" style="align-self:center">연결 카드 (${p.year-1} 회계연도)</span>${st.cards.filter(c=>fyOf(c)===p.year-1||p.cardIds.includes(c.id)).map(c=>`<label><input type="checkbox" data-card="${esc(c.id)}"${p.cardIds.includes(c.id)?' checked':''}>${esc(c.name)}</label>`).join('')||'<span class="mut">예산 현황에 올린 카드가 없어요.</span>'}</div>
   <div class="scroll" id="plRows">${rowsHTML(p)}</div>
-  <div class="bar2"><button id="plAdd">＋ 행 추가</button><button id="plLoadB">연결 카드에서 ${p.year-1}년 예산 불러오기</button></div>
+  <div class="bar2"><button id="plAdd">＋ 행 추가</button><button id="plLoadB">연결 카드에서 ${p.year-1}년 예산 불러오기</button><select id="plBase" aria-label="불러올 기준"><option value="final"${st.baseMode!=='bon'?' selected':''}>기준: 최종(추경 반영)</option><option value="bon"${st.baseMode==='bon'?' selected':''}>기준: 본예산</option></select></div>
   <div class="mut">금액 칸을 비워 두면 산출기초로 계산돼요. 직접 넣으면 산출기초와 맞는지 점검해요.</div>
   <h3>Ⅳ ${p.year-1}년 추진실적</h3>
   <textarea data-f="results" style="min-height:140px">${esc(p.results)}</textarea>
@@ -723,11 +746,12 @@ function previewHTML(p){const sec=(n,t)=>`<div class="ph"><i>${n}</i>${esc(t)}</
   ${sec('Ⅱ','사업내용')}<p>${esc(ind(p.content))}</p>${sec('Ⅲ','예산 계획')}<div style="text-align:right;font-size:13px">(단위: 천원)</div><div class="scroll"><table><thead><tr><th rowspan="2">사업명</th><th rowspan="2">재원</th><th colspan="2">${p.year}년</th><th colspan="2">${p.year-1}년</th><th rowspan="2">증감<br>(A-B)</th><th rowspan="2">비고</th></tr><tr><th>산출기초</th><th>예산(A)</th><th>산출기초</th><th>예산(B)</th></tr></thead><tbody>${R}<tr><td colspan="3" style="text-align:center;font-weight:700">합 계</td><td style="text-align:right;font-weight:700">${kk(tA)}</td><td></td><td style="text-align:right;font-weight:700">${kk(tB)}</td><td style="text-align:right;font-weight:700">${kk(tA-tB)}</td><td></td></tr></tbody></table></div>
   ${sec('Ⅳ',(p.year-1)+'년 추진실적')}<p>${esc(ind(p.results))}</p>${sec('Ⅴ','기대 효과')}<p>${esc(ind(p.effects))}</p></div>`}
 
-function leafToRow(c,l){const lab=strip(l.label);const name=(l.level>=3&&l.path.length?strip(l.path[l.path.length-1])+'('+lab+')':lab).replace(/\[(특교|국고)\]/g,'').trim();
+function leafToRow(c,l,mode){const lab=strip(l.label);const name=(l.level>=3&&l.path.length?strip(l.path[l.path.length-1])+'('+lab+')':lab).replace(/\[(특교|국고)\]/g,'').trim();
   const src=/특교|특별교부/.test(ctx(l))?'특교':/국고/.test(ctx(l))?'국고':'자체';
   let b=(l.basis.split('\n').map(x=>x.trim()).filter(x=>x&&!/^\[(변경|전용)/.test(x)).pop()||'').replace(/\[[^\]]+\]/g,'').replace(/=\s*$/,'').trim();
+  let amtB=String(l.bud/1000),bA=null;if(mode==='bon'){const S=stagesOf(l);bA=b;b=l.basis.split('\n').map(x=>x.trim()).filter(x=>x&&!/^\[/.test(x)).map(x=>x.replace(/=\s*$/,'')).join(' + ');amtB=String((S.by['본예산']||0)/1000)}
   b=b.replace(/(\d[\d,]*)\s*원/g,(m,n)=>{const v=num(n);return v%1000===0?(v/1000).toLocaleString('ko-KR')+'천원':m});
-  return {name,src,code:l.code,codeName:l.codeName,calcA:b,amtA:'',calcB:b,amtB:String(l.bud/1000),note:/\[(변경|전용)/.test(l.basis)?'변경사용 반영':''}}
+  return {name,src,code:l.code,codeName:l.codeName,calcA:bA!=null?bA.replace(/(\d[\d,]*)\s*원/g,(m,n)=>{const v=num(n);return v%1000===0?(v/1000).toLocaleString('ko-KR')+'천원':m}):b,amtA:'',calcB:b,amtB,note:/\[(변경|전용)/.test(l.basis)?'변경사용 반영':''}}
 
 async function saveFile(name,blob){
   if(window.top===window.self){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return 'saved'}
@@ -768,8 +792,8 @@ function initPlans(){
       try{await saveFile(`${st.sumYear}년_본예산_총괄.xlsx`,new Blob([out]));say('총괄표 엑셀 저장을 요청했어요.')}catch(err){say(err&&err.code==='declined'?'저장을 취소했어요.':'이 화면에서는 파일 저장이 막혀 있어요. 표 복사를 쓰세요.')}}});
   $('#plNew').onclick=()=>{const p=newPlan();st.plans.push(p);st.plan=p.id;save();renderPlanList();renderEd();$('#plEd input[data-f=name]').focus()};
   $('#plFromCards').onclick=()=>{const cs=vis();if(!cs.length)return say('예산 현황 화면에서 예산현액 엑셀을 먼저 올려 주세요.');
-    const c=st.cards.find(x=>x.id===st.sel)||cs[0];const p=newPlan({year:fyOf(c)+1,name:c.name,team:c.team||'',cardIds:[c.id],rows:leaves(latest(c).groups).map(l=>leafToRow(c,l))});
-    st.plans.push(p);st.plan=p.id;save();renderPlanList();renderEd();say(`‘${c.name}’ 카드의 항목 ${p.rows.length}개를 불러왔어요. ${p.year-1}년 예산(B)은 예산현액 기준이에요.`)};
+    const c=st.cards.find(x=>x.id===st.sel)||cs[0];const p=newPlan({year:fyOf(c)+1,name:c.name,team:c.team||'',cardIds:[c.id],rows:leaves(latest(c).groups).map(l=>leafToRow(c,l,st.baseMode))});
+    st.plans.push(p);st.plan=p.id;save();renderPlanList();renderEd();say(`‘${c.name}’ 카드의 항목 ${p.rows.length}개를 불러왔어요. ${p.year-1}년 예산(B)은 ${st.baseMode==='bon'?'본예산':'최종(추경 반영)'} 기준이에요.`)};
   const ed=$('#plEd');
   const cur=()=>st.plans.find(x=>x.id===st.plan);
   ed.addEventListener('input',e=>{const p=cur();if(!p)return;const t=e.target;
@@ -783,14 +807,14 @@ function initPlans(){
       if(t.dataset.k==='calcA')tr.querySelector('[data-k=amtA]').placeholder=kk(calc(r.calcA)??0);if(t.dataset.k==='calcB')tr.querySelector('[data-k=amtB]').placeholder=kk(calc(r.calcB)??0);
       tr.classList.toggle('bad',checks({...p,rows:[r],content:'',results:'',basis:'x',cardIds:[]}).some(x=>x.lv==='w'))}
     delete p.demo;save();renderChecks(p);renderPlanList();if(!$('#plPreview').hidden)$('#plPreview').innerHTML=previewHTML(p)});
-  ed.addEventListener('change',e=>{if(e.target.dataset.f==='year'||e.target.dataset.c==='type')renderEd()});
+  ed.addEventListener('change',e=>{if(e.target.id==='plBase'){st.baseMode=e.target.value;return}if(e.target.dataset.f==='year'||e.target.dataset.c==='type')renderEd()});
   ed.addEventListener('click',async e=>{const p=cur();if(!p)return;const id=e.target.id;
     if(e.target.dataset.del!=null){p.rows.splice(+e.target.dataset.del,1);save();$('#plRows').innerHTML=rowsHTML(p);renderChecks(p);renderPlanList()}
     if(id==='plAdd'){p.rows.push({name:'',src:'자체',calcA:'',amtA:'',calcB:'',amtB:'',note:''});save();$('#plRows').innerHTML=rowsHTML(p);$('#plRows tbody tr:last-child input').focus();renderChecks(p)}
     if(id==='plLoadB'){const cs=st.cards.filter(c=>p.cardIds.includes(c.id));if(!cs.length)return say('위의 ‘연결 카드’에서 카드를 먼저 고르세요.');
-      const nr=cs.flatMap(c=>leaves(latest(c).groups).map(l=>leafToRow(c,l)));let upd=0,add=0;
+      const nr=cs.flatMap(c=>leaves(latest(c).groups).map(l=>leafToRow(c,l,st.baseMode)));let upd=0,add=0;
       nr.forEach(n=>{const ex=p.rows.find(r=>r.name===n.name&&(r.src||'자체')===n.src);if(ex){ex.calcB=n.calcB;ex.amtB=n.amtB;upd++}else{p.rows.push(n);add++}});
-      save();$('#plRows').innerHTML=rowsHTML(p);renderChecks(p);renderPlanList();say(`${p.year-1}년 예산을 예산현액에서 불러왔어요. 바뀐 행 ${upd}개, 새 행 ${add}개.`)}
+      save();$('#plRows').innerHTML=rowsHTML(p);renderChecks(p);renderPlanList();say(`${p.year-1}년 예산을 ${st.baseMode==='bon'?'본예산':'최종(추경 반영)'} 기준으로 불러왔어요. 바뀐 행 ${upd}개, 새 행 ${add}개.`)}
     if(id==='plPrev'){const b=$('#plPreview');b.hidden=!b.hidden;if(!b.hidden){b.innerHTML=previewHTML(p);b.scrollIntoView({behavior:'smooth',block:'start'})}}
     if(id==='plHwpx'){const w=checks(p).filter(x=>x.lv==='w').length;if(w)say(`점검에서 확인할 곳 ${w}건이 있어요. 그대로 저장할게요.`);await exportHwpx(p)}
     if(id==='plNext'){const n=newPlan(JSON.parse(JSON.stringify({...p,id:undefined,demo:undefined})));n.id='p'+Date.now().toString(36);n.year=p.year+1;n.title='';
