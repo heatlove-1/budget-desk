@@ -70,7 +70,7 @@ button{cursor:pointer;font-weight:600}button:focus-visible,select:focus-visible,
   <div id="topStatus"><div class="figs">
     <div><span>예산현액</span><b id="kBud">–</b></div>
     <div><span>집행(원인행위)</span><b id="kCom">–</b></div>
-    <div><span>잔액</span><b id="kRem">–</b></div>
+    <div><button id="remBtn" aria-expanded="false" style="all:unset;cursor:pointer;display:block;border-radius:8px" title="눌러서 잔액이 남은 곳 보기"><span>잔액 <u style="text-underline-offset:3px">어디에 남았나 ▾</u></span><b id="kRem">–</b></button></div>
     <div><span>집행률</span><b id="kRate">–</b></div>
   </div>
   <div class="meter" id="meter" aria-hidden="true"></div>
@@ -80,6 +80,11 @@ button{cursor:pointer;font-weight:600}button:focus-visible,select:focus-visible,
   <div id="msg" role="status"></div>
 </div></header>
 <div id="vStatus">
+<section class="band" id="remSec" hidden style="background:var(--soft)"><div class="wrap">
+  <div class="row-h"><h2 id="remTitle">잔액이 남은 곳</h2><button id="remClose">닫기</button></div>
+  <div class="mut" style="margin-bottom:10px">세부 항목(원가통계목)별 원인행위 잔액이에요. 재배정한 예산의 잔액도 포함돼요. 행을 누르면 아래 카드 상세가 그 항목으로 열려요.</div>
+  <div class="scroll"><table class="stack" id="remT"><thead><tr><th>카드 · 사업항목</th><th>원가통계목</th><th class="num">예산현액</th><th class="num">잔액</th><th>잔액 비중</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+</div></section>
 
 <style>
 .row-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
@@ -121,8 +126,8 @@ button{cursor:pointer;font-weight:600}button:focus-visible,select:focus-visible,
   <div class="scroll"><table class="stack" id="grp"><thead><tr><th>구분</th><th class="num">항목 수</th><th class="num">예산현액</th><th class="num">집행</th><th class="num">잔액</th><th>집행률</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
 </div></section>
 <section class="band detail" id="detailSec" hidden><div class="wrap">
-  <div class="row-h"><h2 id="dTitle">카드 상세</h2><div class="dets"><button id="dSnaps">기록 보기</button><button id="dDel">카드 삭제</button></div></div>
-  <div class="mut">카드 정보를 채우면 예산 이동 판단이 정확해져요. 정책사업·단위사업·세부사업은 에듀파인 사업관리카드 화면에 있는 이름 그대로 적어 주세요.</div>
+  <div class="row-h"><h2 id="dTitle">카드 상세</h2><div class="dets"><select id="dPick" aria-label="볼 카드·사업항목" style="max-width:min(420px,100%)"></select><button id="dSnaps">기록 보기</button><button id="dDel">카드 삭제</button></div></div>
+  <div class="mut" id="dHint">카드 정보를 채우면 예산 이동 판단이 정확해져요. 정책사업·단위사업·세부사업은 에듀파인 사업관리카드 화면에 있는 이름 그대로 적어 주세요.</div>
   <div class="meta" id="meta"></div>
   <div id="snapBox" class="mut" hidden></div>
   <div id="stageBox"></div>
@@ -296,13 +301,13 @@ function stagesOf(l){const by={},adj=[];let unk=false;
     if(/[증감]$/.test(tag)&&v!=null){adj.push({tag,v:tag.endsWith('감')?-v:v});return}
     unk=true});
   return {by,adj,adjSum:adj.reduce((a,x)=>a+x.v,0),unk}}
-const stageKeys=list=>{const ks=new Set();list.forEach(x=>Object.keys(x.st.by).forEach(k=>ks.add(k)));return [...ks].sort((a,b)=>(a==='본예산'?0:+a.slice(2))-(b==='본예산'?0:+b.slice(2)))};
+const stageKeys=list=>{const ks=new Set(list.length?['본예산']:[]);list.forEach(x=>Object.keys(x.st.by).forEach(k=>ks.add(k)));return [...ks].sort((a,b)=>(a==='본예산'?0:+a.slice(2))-(b==='본예산'?0:+b.slice(2)))};
 const stageName=k=>k==='본예산'?'본예산':k.slice(2)+'차 추경';
 function cardStages(c){const L=leaves(latest(c).groups).map(l=>({l,st:stagesOf(l)}));const K=stageKeys(L);
   L.forEach(x=>{let last=0;x.col={};K.forEach(k=>{if(x.st.by[k]!=null)last=x.st.by[k];x.col[k]=last});x.calc=last+x.st.adjSum;x.ok=Math.abs(x.calc-x.l.bud)<1});
   const tot={};K.forEach(k=>tot[k]=L.reduce((a,x)=>a+x.col[k],0));return {L,K,tot,adj:L.reduce((a,x)=>a+x.st.adjSum,0),bad:L.filter(x=>!x.ok).length}}
 /* ---------- 상태 ---------- */
-let st={fy:new Date().getFullYear(),plans:[],plan:null,cards:[],sel:null,mine:false,from:'',to:'',docSel:[]};
+let st={item:'',item2:'',fy:new Date().getFullYear(),plans:[],plan:null,cards:[],sel:null,mine:false,from:'',to:'',docSel:[]};
 function save(){try{localStorage.setItem(KEY,JSON.stringify({cards:st.cards,docSel:st.docSel,plans:st.plans,fy:st.fy}))}catch(e){}}
 function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.plans)st.plans=v.plans;if(v&&v.cards&&v.cards.length){st.cards=v.cards;st.docSel=v.docSel||[];return true}}catch(e){}return false}
 const latest=c=>c.snaps[c.snaps.length-1];
@@ -324,6 +329,10 @@ function addParsed(p,file){
 }
 
 /* ---------- 요약 ---------- */
+function renderRem(){if($('#remSec').hidden)return;const R=[];vis().forEach(c=>leaves(latest(c).groups).forEach(l=>{if(Math.abs(l.rem)>=1)R.push({c,l})}));R.sort((a,b)=>b.l.rem-a.l.rem);
+  const tot=R.reduce((a,x)=>a+x.l.rem,0);$('#remTitle').textContent=`잔액이 남은 곳 ${R.length}개 · ${big(tot)}원`;
+  $('#remT tbody').innerHTML=R.length?R.map(x=>{const p=tot?x.l.rem/tot*100:0;return `<tr data-rc="${esc(x.c.id)}" data-ri="${esc(itemOf(x.l))}" data-ri2="${esc(item2Of(x.l))}" style="cursor:pointer"><td><b>${esc(x.c.name)}</b><div class="mut" style="font-size:13px">${esc([...x.l.path.map(strip),strip(x.l.label)].join(' › '))}</div>${x.l.rem<0?'<span class="tag w">잔액이 마이너스</span>':''}</td><td><span class="mut">${esc(x.l.code)}</span><div style="font-size:13px">${esc(x.l.codeName)}</div></td><td class="num">${won(x.l.bud)}</td><td class="num"><b>${won(x.l.rem)}</b></td><td><span class="num">${p.toFixed(1)}%</span><div class="bar"><i style="width:${Math.max(0,p)}%;background:var(--coral)"></i></div></td></tr>`}).join(''):'<tr><td colspan="5"><div class="empty">남은 잔액이 없어요.</div></td></tr>';
+  $('#remT tfoot').innerHTML=R.length?`<tr><td colspan="3"><b>합계</b></td><td class="num"><b>${won(tot)}</b></td><td></td></tr>`:''}
 function renderTop(){
   const t={bud:0,com:0,spent:0,rem:0};vis().forEach(c=>{const x=latest(c).total;for(const k in t)t[k]+=x[k]});
   $('#kBud').textContent=big(t.bud)+'원';$('#kCom').textContent=big(t.com)+'원';$('#kRem').textContent=big(t.rem)+'원';$('#kRate').textContent=pct(t.com,t.bud)+'%';
@@ -347,25 +356,50 @@ function renderCards(){
 
 /* ---------- 상세 ---------- */
 const F=[['fy','회계연도'],['name','카드 이름'],['policy','정책사업'],['unit','단위사업'],['detail','세부사업'],['team','팀'],['owner','담당자']];
+const itemOf=l=>strip(l.path.length?l.path[0]:l.label);
+const item2Of=l=>l.path.length>=2?strip(l.path[1]):l.path.length===1?strip(l.label):'';
+const leafIn=l=>(!st.item||itemOf(l)===st.item)&&(!st.item2||item2Of(l)===st.item2);
+function stageTable(items){ // items: [{l,st,card}]
+  const K=stageKeys(items);items.forEach(x=>{let last=0;x.col={};K.forEach(k=>{if(x.st.by[k]!=null)last=x.st.by[k];x.col[k]=last});x.calc=last+x.st.adjSum;x.ok=Math.abs(x.calc-x.l.bud)<1});
+  const tot={};K.forEach(k=>tot[k]=items.reduce((a,x)=>a+x.col[k],0));const adj=items.reduce((a,x)=>a+x.st.adjSum,0),bad=items.filter(x=>!x.ok).length;
+  const multi=new Set(items.map(x=>x.card.id)).size>1;
+  const d=(a,b)=>a===b?'':`<div class="dlt ${a>b?'up':''}" style="${a<b?'color:var(--ok)':''}">${a>b?'+':''}${won(a-b)}</div>`;
+  let lastCard=null;
+  return `<div class="scroll" style="margin-bottom:22px"><table class="tree" style="min-width:${560+K.length*130}px"><thead><tr><th>항목</th>${K.map(k=>`<th class="num">${esc(stageName(k))}</th>`).join('')}<th class="num">변경사용 등</th><th class="num">계산 결과</th><th class="num">예산현액</th><th>확인</th></tr></thead><tbody>`+
+   items.map(x=>{let h='';if(multi&&x.card!==lastCard){lastCard=x.card;h=`<tr class="g"><td colspan="${K.length+5}">${esc(x.card.name)}</td></tr>`}
+     return h+`<tr><td>${esc((x.l.level>=3&&x.l.path.length?strip(x.l.path[x.l.path.length-1])+' ':'')+strip(x.l.label))}<div class="mut" style="font-size:13px">${esc(x.l.codeName)}</div></td>${K.map((k,i)=>`<td class="num">${won(x.col[k])}${i?d(x.col[k],x.col[K[i-1]]):''}</td>`).join('')}<td class="num">${x.st.adjSum?(x.st.adjSum>0?'+':'')+won(x.st.adjSum):'–'}${x.st.adj.length?`<div class="mut" style="font-size:12px">${esc(x.st.adj.map(a=>a.tag).join(', '))}</div>`:''}</td><td class="num">${won(x.calc)}</td><td class="num"><b>${won(x.l.bud)}</b></td><td>${x.ok?'<span class="ok" style="font-size:14px">일치</span>':`<span class="tag w">차이 ${esc(won(x.l.bud-x.calc))}</span>`}${x.st.unk?'<div class="mut" style="font-size:12px">해석 못 한 줄 있음</div>':''}</td></tr>`}).join('')+
+   `</tbody><tfoot><tr class="g"><td><b>합계</b></td>${K.map((k,i)=>`<td class="num"><b>${won(tot[k])}</b>${i?d(tot[k],tot[K[i-1]]):''}</td>`).join('')}<td class="num"><b>${adj?(adj>0?'+':'')+won(adj):'–'}</b></td><td class="num"><b>${won(items.reduce((a,x)=>a+x.calc,0))}</b></td><td class="num"><b>${won(items.reduce((a,x)=>a+x.l.bud,0))}</b></td><td>${bad?`<span class="tag w">${bad}곳 다름</span>`:'<span class="ok" style="font-size:14px">모두 일치</span>'}</td></tr></tfoot></table></div>`}
 function renderDetail(){
-  const c=st.cards.find(x=>x.id===st.sel);const sec=$('#detailSec');if(!c){sec.hidden=true;return}sec.hidden=false;
-  $('#dTitle').textContent=c.name;
-  $('#meta').innerHTML=F.map(([k,l])=>`<label>${l}<input data-k="${k}" value="${esc(k==='fy'?fyOf(c):c[k])}" placeholder="${k==='detail'?'예: 각종체육활동':''}"></label>`).join('');
-  const s=latest(c);const rows=[];
-  const walk=(n)=>{const lv=Math.min(n.level,4);const r=pct(n.com,n.bud);
-    const tags=(n.basis.match(/\[[^\]]+\]/g)||[]).map(t=>`<span class="tag${/변경|전용/.test(t)?' w':''}">${esc(t.slice(1,-1))}</span>`).join('');
-    const basis=n.basis.replace(/\[[^\]]+\]/g,'').trim();
-    const leafKey=n.code?esc(c.id+'|'+n.code+'|'+n.label):'';
-    rows.push(`<tr><td class="lv${lv}">${esc(n.label)}${tags?'<div>'+tags+'</div>':''}${basis?`<div class="basis">${esc(basis)}</div>`:''}</td><td>${n.code?`<span class="mut">${esc(n.code)}</span><div style="font-size:13px">${esc(n.codeName)}</div>`:''}</td><td class="num">${won(n.bud)}</td><td class="num">${won(n.com)}</td><td class="num">${n.code?'<b>'+won(n.rem)+'</b>':won(n.rem)}</td><td class="num">${r}%</td><td>${n.code?`<div class="dets"><button class="pick" data-from="${leafKey}">여기서</button><button class="pick" data-to="${leafKey}">여기로</button></div>`:''}</td></tr>`);
-    n.kids.forEach(walk)};
-  s.groups.forEach(g=>{rows.push(`<tr class="g"><td colspan="2">${g.mok?'['+esc(g.mok)+'] ':''}${esc(g.label)}</td><td class="num">${won(g.bud)}</td><td class="num">${won(g.com)}</td><td class="num">${won(g.rem)}</td><td class="num">${pct(g.com,g.bud)}%</td><td></td></tr>`);g.kids.forEach(walk)});
+  const cs=vis();const sec=$('#detailSec');if(!cs.length){sec.hidden=true;return}sec.hidden=false;
+  if(st.sel&&!cs.some(c=>c.id===st.sel)){st.sel=null;st.item=''}
+  const c=st.sel?cs.find(x=>x.id===st.sel):null;
+  // 선택 목록
+  const opts=[`<option value="">전체 카드 (${cs.length}개)</option>`];
+  cs.forEach(k=>{opts.push(`<option value="${esc(k.id)}"${st.sel===k.id&&!st.item?' selected':''}>${esc(k.name)}</option>`);
+    const L=leaves(latest(k).groups);const I1=[...new Set(L.map(itemOf))];
+    I1.forEach(it=>{const skip1=I1.length===1;if(!skip1)opts.push(`<option value="${esc(k.id+'\u0001'+it)}"${st.sel===k.id&&st.item===it&&!st.item2?' selected':''}>　└ ${esc(it)}</option>`);
+      [...new Set(L.filter(l=>itemOf(l)===it).map(item2Of).filter(Boolean))].forEach(i2=>opts.push(`<option value="${esc(k.id+'\u0001'+it+'\u0001'+i2)}"${st.sel===k.id&&st.item===it&&st.item2===i2?' selected':''}>${skip1?'　└ ':'　　└ '}${esc(i2)}</option>`))})});
+  $('#dPick').innerHTML=opts.join('');if(!st.sel)$('#dPick').value='';
+  $('#dTitle').textContent=c?[c.name,st.item2||st.item].filter(Boolean).join(' · '):'전체 카드 상세';
+  $('#dSnaps').hidden=$('#dDel').hidden=!c;$('#dHint').hidden=!c;
+  $('#meta').innerHTML=c?F.map(([k,l])=>`<label>${l}<input data-k="${k}" value="${esc(k==='fy'?fyOf(c):c[k])}" placeholder="${k==='detail'?'예: 각종체육활동':''}"></label>`).join(''):'';
+  $('#meta').hidden=!c;
+  const targets=c?[c]:cs;const rows=[];const multi=targets.length>1;
+  const inItem=(n)=>!st.item||strip(n.label)===st.item;
+  targets.forEach(card=>{const s=latest(card);
+    if(multi){const t=s.total;rows.push(`<tr class="g"><td colspan="2" style="font-size:17px">${esc(card.name)}<div class="mut" style="font-weight:400;font-size:13px">${esc(card.detail||'세부사업 미입력')}</div></td><td class="num">${won(t.bud)}</td><td class="num">${won(t.com)}</td><td class="num">${won(t.rem)}</td><td class="num">${pct(t.com,t.bud)}%</td><td></td></tr>`)}
+    const walk=(n)=>{const lv=Math.min(n.level,4);const r=pct(n.com,n.bud);
+      const tags=(n.basis.match(/\[[^\]]+\]/g)||[]).map(t=>`<span class="tag${/변경|전용/.test(t)?' w':''}">${esc(t.slice(1,-1))}</span>`).join('');
+      const basis=n.basis.replace(/\[[^\]]+\]/g,'').trim();
+      const leafKey=n.code?esc(card.id+'|'+n.code+'|'+n.label):'';
+      rows.push(`<tr><td class="lv${lv}">${esc(n.label)}${tags?'<div>'+tags+'</div>':''}${basis?`<div class="basis">${esc(basis)}</div>`:''}</td><td>${n.code?`<span class="mut">${esc(n.code)}</span><div style="font-size:13px">${esc(n.codeName)}</div>`:''}</td><td class="num">${won(n.bud)}</td><td class="num">${won(n.com)}</td><td class="num">${n.code?'<b>'+won(n.rem)+'</b>':won(n.rem)}</td><td class="num">${r}%</td><td>${n.code?`<div class="dets"><button class="pick" data-from="${leafKey}">여기서</button><button class="pick" data-to="${leafKey}">여기로</button></div>`:''}</td></tr>`);
+      n.kids.filter(k=>!(st.item2&&n.level===1)||strip(k.label)===st.item2).forEach(walk)};
+    s.groups.forEach(g=>{const kids=g.kids.filter(inItem).filter(n=>!st.item2||n.kids.some(k=>strip(k.label)===st.item2)||strip(n.label)===st.item2);if(!kids.length)return;const GL=leaves([{...g,kids}]).filter(leafIn);const sum=k=>GL.reduce((a,n)=>a+n[k],0);
+      rows.push(`<tr class="g"><td colspan="2" style="${multi?'padding-left:14px;font-weight:600':''}">${g.mok?'['+esc(g.mok)+'] ':''}${esc(g.label)}</td><td class="num">${won(sum('bud'))}</td><td class="num">${won(sum('com'))}</td><td class="num">${won(sum('rem'))}</td><td class="num">${pct(sum('com'),sum('bud'))}%</td><td></td></tr>`);kids.forEach(walk)})});
   $('#tree tbody').innerHTML=rows.join('');
-  {const S=cardStages(c);const d=(a,b)=>a===b?'':`<div class="dlt ${a>b?'up':''}" style="${a<b?'color:var(--ok)':''}">${a>b?'+':''}${won(a-b)}</div>`;
-   $('#stageBox').innerHTML=`<h3 style="margin:4px 0 6px">추경 단계별 예산</h3><div class="mut" style="margin-bottom:8px">산출기초의 꼬리표로 계산했어요. 꼬리표 없는 줄은 본예산, [추경N] 줄은 그 추경 뒤 금액, [변경사용증·감]은 늘고 준 금액이에요.</div>`+
-   `<div class="scroll" style="margin-bottom:22px"><table class="tree" style="min-width:${560+S.K.length*130}px"><thead><tr><th>항목</th>${S.K.map(k=>`<th class="num">${esc(stageName(k))}</th>`).join('')}<th class="num">변경사용 등</th><th class="num">계산 결과</th><th class="num">예산현액</th><th>확인</th></tr></thead><tbody>`+
-   S.L.map(x=>`<tr><td>${esc((x.l.level>=3&&x.l.path.length?strip(x.l.path[x.l.path.length-1])+' ':'')+strip(x.l.label))}<div class="mut" style="font-size:13px">${esc(x.l.codeName)}</div></td>${S.K.map((k,i)=>`<td class="num">${won(x.col[k])}${i?d(x.col[k],x.col[S.K[i-1]]):''}</td>`).join('')}<td class="num">${x.st.adjSum?(x.st.adjSum>0?'+':'')+won(x.st.adjSum):'–'}${x.st.adj.length?`<div class="mut" style="font-size:12px">${esc(x.st.adj.map(a=>a.tag).join(', '))}</div>`:''}</td><td class="num">${won(x.calc)}</td><td class="num"><b>${won(x.l.bud)}</b></td><td>${x.ok?'<span class="ok" style="font-size:14px">일치</span>':`<span class="tag w">차이 ${esc(won(x.l.bud-x.calc))}</span>`}${x.st.unk?'<div class="mut" style="font-size:12px">해석 못 한 줄 있음</div>':''}</td></tr>`).join('')+
-   `</tbody><tfoot><tr class="g"><td><b>합계</b></td>${S.K.map((k,i)=>`<td class="num"><b>${won(S.tot[k])}</b>${i?d(S.tot[k],S.tot[S.K[i-1]]):''}</td>`).join('')}<td class="num"><b>${S.adj?(S.adj>0?'+':'')+won(S.adj):'–'}</b></td><td class="num"><b>${won(S.L.reduce((a,x)=>a+x.calc,0))}</b></td><td class="num"><b>${won(latest(c).total.bud)}</b></td><td>${S.bad?`<span class="tag w">${S.bad}곳 다름</span>`:'<span class="ok" style="font-size:14px">모두 일치</span>'}</td></tr></tfoot></table></div>`}
-  $('#snapBox').innerHTML='업로드 기록: '+c.snaps.map(x=>`${esc(x.at)} (집행 ${esc(big(x.total.com))}원)`).join(' → ');
+  const items=[];targets.forEach(card=>leaves(latest(card).groups).forEach(l=>{if(leafIn(l))items.push({l,st:stagesOf(l),card})}));
+  $('#stageBox').innerHTML=`<h3 style="margin:4px 0 6px">추경 단계별 예산</h3><div class="mut" style="margin-bottom:8px">산출기초의 꼬리표로 계산했어요. 꼬리표 없는 줄은 본예산, [추경N] 줄은 그 추경 뒤 금액, [변경사용증·감]은 늘고 준 금액이에요.</div>`+stageTable(items);
+  if(c)$('#snapBox').innerHTML='업로드 기록: '+c.snaps.map(x=>`${esc(x.at)} (집행 ${esc(big(x.total.com))}원)`).join(' → ');else $('#snapBox').hidden=true;
 }
 
 /* ---------- 이동 판단 ---------- */
@@ -427,7 +461,7 @@ function renderDoc(){
 function say(t){$('#msg').textContent=t}
 
 /* ---------- 이벤트 ---------- */
-function all(){renderTop();renderCards();renderGroups();renderDetail();renderSelects();judge();renderDoc()}
+function all(){renderTop();renderRem();renderCards();renderGroups();renderDetail();renderSelects();judge();renderDoc()}
 async function handleFiles(files){
   if(typeof XLSX==='undefined'){say('엑셀 읽기 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');return}
   const res=[];
@@ -441,10 +475,14 @@ $('#file').addEventListener('change',e=>{handleFiles([...e.target.files]);e.targ
 const dz=$('#drop');['dragover','dragenter'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));
 ['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));
 document.addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])];if(f.length)handleFiles(f)});
+$('#remBtn').onclick=()=>{const h=!$('#remSec').hidden;$('#remSec').hidden=h;$('#remBtn').setAttribute('aria-expanded',!h);renderRem();if(!h)$('#remSec').scrollIntoView({behavior:'smooth',block:'start'})};
+$('#remClose').onclick=()=>{$('#remSec').hidden=true;$('#remBtn').setAttribute('aria-expanded',false)};
+$('#remT').addEventListener('click',e=>{const tr=e.target.closest('tr[data-rc]');if(!tr)return;st.sel=tr.dataset.rc;st.item=tr.dataset.ri;st.item2=tr.dataset.ri2;renderCards();renderDetail();$('#detailSec').scrollIntoView({behavior:'smooth',block:'start'})});
+$('#dPick').onchange=e=>{const v=e.target.value;if(!v){st.sel=null;st.item='';st.item2=''}else{const [id,it,i2]=v.split('\u0001');st.sel=id;st.item=it||'';st.item2=i2||''}renderCards();renderDetail()};
 $('#fy').onchange=e=>{st.fy=parseInt(e.target.value);st.sel=null;st.from=st.to='';save();all()};
 $('#fAll').onclick=()=>{st.mine=false;all()};$('#fMine').onclick=()=>{st.mine=true;all()};
 $('#cards').addEventListener('click',e=>{const s=e.target.closest('[data-star]');if(s){const c=st.cards.find(x=>x.id===s.dataset.star);c.mine=!c.mine;save();all();return}
-  const tr=e.target.closest('tr[data-id]');if(tr){st.sel=st.sel===tr.dataset.id?null:tr.dataset.id;renderCards();renderDetail();if(st.sel)$('#detailSec').scrollIntoView({behavior:'smooth',block:'start'})}});
+  const tr=e.target.closest('tr[data-id]');if(tr){st.sel=st.sel===tr.dataset.id&&!st.item?null:tr.dataset.id;st.item='';st.item2='';renderCards();renderDetail();if(true)$('#detailSec').scrollIntoView({behavior:'smooth',block:'start'})}});
 $('#meta').addEventListener('change',e=>{if(e.target.dataset.k==='fy'){const c=st.cards.find(x=>x.id===st.sel);const y=parseInt(e.target.value);if(c&&y>2000&&y<2100&&y!==fyOf(c)){c.fy=y;save();say(`‘${c.name}’ 카드를 ${y} 회계연도로 옮겼어요.`);st.sel=null;st.from=st.to='';all()}}});
 $('#meta').addEventListener('input',e=>{const c=st.cards.find(x=>x.id===st.sel);if(!c||!e.target.dataset.k||e.target.dataset.k==='fy')return;c[e.target.dataset.k]=e.target.value;save();renderTop();renderCards();renderGroups();renderSelects();judge();renderDoc();$('#dTitle').textContent=c.name});
 $('#tree').addEventListener('click',e=>{const b=e.target.closest('.pick');if(!b)return;if(b.dataset.from)st.from=b.dataset.from;if(b.dataset.to)st.to=b.dataset.to;renderSelects();judge();say(b.dataset.from?'보내는 항목을 골랐어요. 받을 항목의 ‘여기로’를 누르세요.':'받는 항목을 골랐어요. 아래 판단 결과를 확인하세요.');if(st.from&&st.to)$('#judgeSec').scrollIntoView({behavior:'smooth'})});
@@ -826,7 +864,7 @@ function initPlans(){
 }
 
 if(!load()){}
-else st.sel=st.cards[0]?.id||null;
+else st.sel=null;
 all();initPlans();
 }
 </script>
