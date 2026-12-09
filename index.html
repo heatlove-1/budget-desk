@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Budget Desk · 과 예산 관리</title>
+<meta name="claude:search" content="교육청 부서 예산관리 도구. 본예산 사업계획서를 작성·자동 점검하고 한글(hwpx) 파일로 저장한다. 에듀파인 예산현액 엑셀을 여러 개 올리면 단위과제카드별 예산현액·집행액·잔액·집행률을 트리로 정리하고, 예산을 다른 항목으로 옮길 때 변경사용·전용·이용 중 무엇인지 판단해 준다. 사업계획서용 예산 내역 표도 만들어 복사할 수 있다. 짙은 녹색 머리 띠와 흰 표로 된 업무용 대시보드.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* VOICE: 차분한 업무 도구, 신문 그래픽 데스크처럼 숫자가 먼저
+   IDEA: 에듀파인 예산현액 장부를 한 장의 집행 현황판으로
+   PICTURE: 첫 화면의 큰 숫자 띠 + 카드별 집행 막대
+   COLOUR/TYPE: 짙은 녹색 #00463c 띠, 라임화이트, 경고는 코랄 / Pretendard
+   LAYOUT: 위 띠(요약·업로드) → 카드 목록 → 상세 트리 → 이동 판단기 → 문서 출력 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1714);--ink:light-dark(#10201c,#e6efec);--mut:light-dark(#5b6b66,#9fb1ab);--line:light-dark(#dfe7e4,#25352f);--soft:light-dark(#f3f7f5,#14221d);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--ok:light-dark(#0a7a5c,#5fd3aa)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;text-wrap:balance;margin:0}h2{font-size:24px}h3{font-size:18px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.mut{color:var(--mut);font-size:14px}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px}
+button{cursor:pointer;font-weight:600}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #7cc4ad;outline-offset:2px}
+.btn-p{background:var(--g);color:#fff;border-color:var(--g)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:600;text-align:left;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{background:var(--g);color:#fff}
+.top .mut{color:#b9d6cc}
+.hd{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.hd h1{font-size:clamp(30px,4.4vw,46px);font-weight:750}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.top button{background:transparent;color:#fff;border-color:#4d8a7c}
+.top .btn-up{background:var(--lime);color:var(--g);border-color:var(--lime)}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:28px;border-top:1px solid #2f6f62}
+.figs div{padding:16px 16px 4px 0;border-right:1px solid #2f6f62}.figs div:last-child{border:0}
+.figs b{display:block;font-size:clamp(22px,3.4vw,38px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.1}
+.figs span{font-size:14px;color:#b9d6cc}
+.meter{height:14px;background:#0e5d50;border-radius:7px;margin-top:22px;overflow:hidden;display:flex}
+.meter i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:14px;color:#cfe6dd}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.seg{display:inline-flex;border:1px solid #4d8a7c;border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--lime);color:var(--g)}
+.drop{margin-top:18px;border:1.5px dashed #4d8a7c;border-radius:12px;padding:12px 14px;font-size:14px;color:#cfe6dd}
+.drop.on{background:#0e5d50}
+#msg{margin-top:10px;font-size:14px;color:var(--lime);min-height:1.4em}
+@media(max-width:700px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.figs div:nth-child(2){border:0}}
+</style>
+<header class="top band"><div class="wrap">
+  <div class="hd">
+    <div>
+      <div style="font-weight:800;letter-spacing:.02em;color:var(--lime);font-size:15px;margin-bottom:2px">Budget Desk</div>
+      <div class="mut" id="sub">예산현액 엑셀을 올리면 단위과제카드별로 정리돼요</div>
+      <h1 id="title">과 예산 한눈에</h1>
+    </div>
+    <div class="acts">
+      <div class="seg" role="tablist" aria-label="화면"><button id="tStatus" aria-pressed="true">예산 현황</button><button id="tPlans" aria-pressed="false">사업계획서</button></div>
+      <div class="seg" role="group" aria-label="보기 범위" id="scopeSeg"><button id="fAll" aria-pressed="true">전체</button><button id="fMine" aria-pressed="false">★ 내 예산</button></div>
+      <label id="fyLbl" style="display:inline-flex;align-items:center;gap:6px;color:#cfe6dd;font-size:14px">회계연도<select id="fy" style="background:transparent;color:#fff;border-color:#4d8a7c;font-weight:700"></select></label>
+      <label id="upLbl" class="btn-up" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;font-weight:700;cursor:pointer;background:var(--lime);color:var(--g)">엑셀 올리기<input id="file" type="file" accept=".xlsx,.xls,.csv" multiple hidden></label>
+    </div>
+  </div>
+  <div id="topStatus"><div class="figs">
+    <div><span>예산현액</span><b id="kBud">–</b></div>
+    <div><span>집행(원인행위)</span><b id="kCom">–</b></div>
+    <div><span>잔액</span><b id="kRem">–</b></div>
+    <div><span>집행률</span><b id="kRate">–</b></div>
+  </div>
+  <div class="meter" id="meter" aria-hidden="true"></div>
+  <div class="legend"><span><i style="background:var(--lime)"></i>지출 완료</span><span><i style="background:#8fd0b8"></i>원인행위 후 미지출</span><span><i style="background:#0e5d50;outline:1px solid #4d8a7c"></i>잔액</span></div>
+  <div class="drop" id="drop">에듀파인 › 예산현액 조회 화면에서 내려받은 엑셀을 여기에 끌어 놓아도 돼요. 같은 카드를 다시 올리면 새 기록으로 쌓여 지난번과 비교해요. 파일은 이 브라우저 안에서만 읽혀요.</div>
+  </div>
+  <div id="msg" role="status"></div>
+</div></header>
+<div id="vStatus">
+
+<style>
+.row-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+.cards td.nm{min-width:200px}.cards tr{cursor:pointer}.cards tbody tr:hover{background:var(--soft)}
+.star{border:0;background:none;min-height:36px;padding:0 6px;font-size:20px;color:var(--mut)}.star[aria-pressed=true]{color:#e0a400}
+.bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;min-width:90px;margin-top:6px;display:flex}.bar i{height:100%;display:block}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--mut);margin:2px 4px 0 0;white-space:nowrap}
+.tag.w{background:light-dark(#ffe6e1,#3a1e18);color:light-dark(#b3321d,#ffab9c)}
+.tag.f{background:light-dark(#e6f5c8,#22331a);color:light-dark(#3d5a12,#cde9a0)}
+.dlt{font-size:13px;white-space:nowrap}.up{color:var(--coral)}
+.empty{padding:28px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--mut)}
+</style>
+<section class="band"><div class="wrap">
+  <div class="row-h"><h2>단위과제카드</h2><span class="mut" id="cardsNote"></span></div>
+  <div class="scroll"><table class="cards stack" id="cards"><thead><tr><th></th><th>카드 · 세부사업</th><th class="num">예산현액</th><th class="num">집행</th><th class="num">잔액</th><th>집행률</th><th>지난 업로드 이후</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<style>
+.detail{background:var(--soft)}
+.meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:16px 0 20px}
+.meta label{font-size:13px;color:var(--mut);display:grid;gap:4px}.meta input{width:100%}
+.tree td{background:var(--bg)}.tree tr.g td{background:transparent;font-weight:700;padding-top:18px}
+.tree .lv1{font-weight:650}.tree .lv2{padding-left:22px}.tree .lv3{padding-left:44px}.tree .lv4{padding-left:66px}
+.basis{font-size:13px;color:var(--mut);white-space:pre-line;margin-top:2px}
+.pick{min-height:34px;padding:2px 10px;font-size:13px;font-weight:600}
+.dets{display:flex;gap:8px;flex-wrap:wrap}.tree{min-width:780px}.tree .pick{white-space:nowrap}
+</style>
+
+<style>
+.gtabs{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.gtabs button{border:0;border-radius:0;font-weight:600}.gtabs button[aria-pressed=true]{background:var(--g);color:#fff}
+#grp tr.gr{cursor:pointer}#grp tr.gr:hover td{background:var(--soft)}#grp tr.mem td{font-size:14px;color:var(--mut);background:var(--soft)}#grp tr.mem td:first-child{padding-left:30px}
+#grp tfoot td{font-weight:700;border-top:2px solid var(--ink)}.car{display:inline-block;width:1.1em;color:var(--mut);transition:transform .15s}.gr[aria-expanded=true] .car{transform:rotate(90deg)}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="row-h"><h2>통합 보기</h2><div class="gtabs" role="group" aria-label="묶는 기준" id="gtabs">
+    <button data-g="detail" aria-pressed="true">세부사업별</button><button data-g="team" aria-pressed="false">팀별</button><button data-g="owner" aria-pressed="false">담당자별</button><button data-g="mok" aria-pressed="false">편성목별</button><button data-g="src" aria-pressed="false">재원별</button></div></div>
+  <div class="mut" id="grpNote" style="margin-bottom:10px"></div>
+  <div class="scroll"><table class="stack" id="grp"><thead><tr><th>구분</th><th class="num">항목 수</th><th class="num">예산현액</th><th class="num">집행</th><th class="num">잔액</th><th>집행률</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+</div></section>
+<section class="band detail" id="detailSec" hidden><div class="wrap">
+  <div class="row-h"><h2 id="dTitle">카드 상세</h2><div class="dets"><button id="dSnaps">기록 보기</button><button id="dDel">카드 삭제</button></div></div>
+  <div class="mut">카드 정보를 채우면 예산 이동 판단이 정확해져요. 정책사업·단위사업·세부사업은 에듀파인 사업관리카드 화면에 있는 이름 그대로 적어 주세요.</div>
+  <div class="meta" id="meta"></div>
+  <div id="snapBox" class="mut" hidden></div>
+  <div class="scroll"><table class="tree" id="tree"><thead><tr><th>사업항목 · 산출기초</th><th>원가통계목</th><th class="num">예산현액</th><th class="num">집행</th><th class="num">잔액</th><th class="num">집행률</th><th></th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<style>
+.judge{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.jform{display:grid;gap:12px}.jform label{display:grid;gap:4px;font-size:14px;color:var(--mut)}.jform select,.jform input{width:100%}
+.verdict{border:1px solid var(--line);border-radius:14px;padding:20px;min-height:220px}
+.verdict .big{font-size:32px;font-weight:750;line-height:1.1;margin:4px 0 10px}
+.verdict dl{display:grid;grid-template-columns:6.5em 1fr;gap:6px 12px;margin:12px 0}.verdict dt{color:var(--mut);font-size:14px}.verdict dd{margin:0}
+.warn{border-left:4px solid var(--coral);padding:8px 12px;margin:8px 0;background:light-dark(#fff4f1,#2a1814);font-size:15px}
+.note{border-left:4px solid #7cc4ad;padding:8px 12px;margin:8px 0;background:var(--soft);font-size:15px}
+.rule{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:26px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rule div{padding:12px 14px;border-right:1px solid var(--line);font-size:14px}.rule div:last-child{border:0}.rule b{display:block;font-size:17px}
+@media(max-width:800px){.judge{grid-template-columns:1fr}.rule{grid-template-columns:1fr 1fr}.rule div:nth-child(2){border-right:0}.rule div:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+</style>
+<section class="band" id="judgeSec"><div class="wrap">
+  <div class="row-h"><h2>이 예산, 저기로 옮길 수 있을까?</h2><span class="mut">근거: 2026년도 부산광역시 교육비특별회계 예산편성 지침, 세출예산 운용기준(14~18쪽)</span></div>
+  <div class="judge">
+    <div class="jform">
+      <label>어디서 (잔액이 있는 항목)<select id="jFrom"></select></label>
+      <label>어디로 (부족한 항목)<select id="jTo"></select></label>
+      <label>옮길 금액 (원)<input id="jAmt" inputmode="numeric" placeholder="예: 5,000,000"></label>
+      <div class="mut">표의 ‘여기서’, ‘여기로’ 버튼으로도 고를 수 있어요.</div>
+    </div>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+  </div>
+  <div class="rule">
+    <div><b>변경사용</b>같은 단위사업 안 세부사업·목 간<br><span class="mut">사업담당자 요구 → 실·국장 결정</span></div>
+    <div><b>전용</b>같은 정책사업 안 단위사업 간, 목그룹이 바뀌는 경우<br><span class="mut">부서장 요구 → 교육감 결정</span></div>
+    <div><b>이용</b>정책사업 간<br><span class="mut">지방의회 의결 필요</span></div>
+    <div><b>이체</b>조직 개편 등으로 실·과 간<br><span class="mut">교육감 결정, 의회 제출</span></div>
+  </div>
+</div></section>
+
+<style>
+.doc{border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,32px);background:#fff;color:#111;font-family:"Pretendard Variable",Pretendard,sans-serif}
+.doc h3{font-size:18px;margin:0 0 10px}.doc table{font-size:14px}.doc th,.doc td{border:1px solid #999;color:#111}.doc th{background:#eef2f0;text-align:center}
+.doc table{min-width:620px}.doc .sum td{font-weight:700;background:#f6f8f7}
+.pickcards{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
+.pickcards label{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:40px;font-size:15px}
+</style>
+<section class="band" style="background:var(--soft)"><div class="wrap">
+  <div class="row-h"><h2>사업계획서용 예산 내역</h2><div class="acts"><button id="cpDoc" class="btn-p">표 복사 (한글·엑셀에 붙여넣기)</button><button id="xlDoc">엑셀 저장</button></div></div>
+  <div class="mut">카드를 고르면 사업항목·산출기초·금액이 사업계획서 양식 순서로 정리돼요. 금액 단위는 천원이에요.</div>
+  <div class="pickcards" id="docPick"></div>
+  <div class="scroll"><div class="doc" id="doc"></div></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <details><summary style="cursor:pointer;font-weight:700;min-height:44px">이 도구가 숫자를 계산하는 방식</summary>
+  <ul class="mut" style="max-width:70ch">
+    <li>예산현액은 엑셀의 ‘예산현액(D)’, 집행은 본청 원인행위액(G)에 재배정분 원인행위액(N)을 더한 값이에요.</li>
+    <li>잔액은 본청 원인행위잔액(D−E+F−G)에 재배정분 원인행위잔액(P=E−N)을 더한 값이고, 지출 완료는 지출액(H+O)이에요.</li>
+    <li>일상경비 교부분(I~M 열)은 아직 계산에 넣지 않았어요.</li>
+    <li>목그룹은 편성목 첫 자리(100번대 인건비, 200번대 물건비 등)로 나눠 판단해요. 운영기준의 목그룹 표와 다를 수 있으니, 결정 전에는 예산부서에 확인하세요.</li>
+    <li>[특교], (국고)처럼 재원이 정해진 예산은 목적 외로 쓸 수 없어서 따로 표시해요.</li>
+    <li>모든 자료는 이 브라우저에만 저장되고 다른 곳으로 보내지지 않아요.</li>
+  </ul></details>
+  <p class="mut" id="demoNote"></p>
+</div></section>
+
+</div>
+<style>
+.pl{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;align-items:start}
+.plist{display:grid;gap:8px;position:sticky;top:12px}
+.plist button.it{text-align:left;font-weight:500;display:block;width:100%}
+.plist button.it[aria-current=true]{border-color:var(--g);box-shadow:inset 4px 0 0 var(--g);background:var(--soft)}
+.plist .it b{display:block;font-size:15px}.plist .it span{font-size:13px;color:var(--mut)}
+.ed h3{margin:26px 0 10px;display:flex;gap:10px;align-items:baseline}.ed h3 .r{font-size:14px;color:var(--g);font-weight:700}
+.ed label.f{display:grid;gap:4px;font-size:14px;color:var(--mut);margin-bottom:10px}
+.ed textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);color:var(--ink);width:100%;min-height:96px;resize:vertical;line-height:1.6}
+.ed input.w{width:100%}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 16px}
+.chk{display:flex;flex-wrap:wrap;gap:8px}.chk label{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:40px;font-size:15px;color:var(--ink)}
+.chk input{min-height:0;width:18px;height:18px}
+.pre{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 16px}.pre label{font-size:13px;color:var(--mut);display:grid;gap:3px}
+.rows{min-width:980px}.rows td{padding:6px 4px;vertical-align:middle}.rows input,.rows select{width:100%;min-height:40px;padding:6px 8px;font-size:15px}
+.rows td.c{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:15px;padding-right:10px}
+.rows tr.bad td{background:light-dark(#fff4f1,#2a1814)}.rows tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+.rows .x{min-height:36px;padding:2px 10px;border:0;background:none;color:var(--mut);font-size:20px}
+.chkbox{border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:8px}
+.chkbox h4{margin:0 0 8px;font-size:16px}
+.ok{color:var(--ok);font-weight:600}
+.bar2{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.prev{border:1px solid var(--line);background:#fff;color:#111;border-radius:12px;padding:clamp(18px,4vw,44px);font-size:15px;line-height:1.7}
+.prev h4{font-size:20px;text-align:center;margin:0 0 18px;color:#111}.prev .ph{display:flex;gap:10px;align-items:center;margin:18px 0 6px;font-weight:700}
+.prev .ph i{font-style:normal;background:#1f3b63;color:#fff;padding:1px 9px}.prev p{margin:0;white-space:pre-wrap}
+.prev table{font-size:13px;min-width:640px}.prev th,.prev td{border:1px solid #888;color:#111;padding:4px 6px}.prev th{background:#e8eef5;text-align:center}
+@media(max-width:860px){.pl{grid-template-columns:1fr}.plist{position:static}}
+</style>
+<div id="vPlans" hidden>
+<section class="band"><div class="wrap pl">
+  <aside class="plist" aria-label="사업계획서 목록">
+    <div class="row-h" style="margin:0"><h2>사업계획서</h2></div>
+    <div id="plList"></div>
+    <button id="plNew" class="btn-p">＋ 새 사업계획서</button>
+    <button id="plFromCards">예산현액 카드로 만들기</button>
+    <div class="mut">카드로 만들면 전년도 산출기초와 예산이 자동으로 채워져요.</div>
+  </aside>
+  <div class="ed" id="plEd"></div>
+</div></section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const SAMPLE=null;
+const KEY='budgetDesk.v1';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=n=>Math.round(n).toLocaleString('ko-KR');
+const big=n=>{const a=Math.abs(n);return a>=1e8?(n/1e8).toFixed(a>=1e10?0:2).replace(/\.?0+$/,'')+'억':a>=1e4?Math.round(n/1e4).toLocaleString('ko-KR')+'만':won(n)};
+const pct=(a,b)=>b?Math.round(a/b*1000)/10:0;
+const norm=s=>String(s??'').replace(/\s/g,'');
+const num=v=>typeof v==='number'?v:(parseFloat(String(v??'').replace(/,/g,''))||0);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+
+/* ---------- 파싱 ---------- */
+function parse(rows){
+  const h=rows.findIndex(r=>r&&r.some(c=>norm(c)==='구분')&&r.some(c=>norm(c)==='사업항목'));
+  if(h<0) throw new Error('‘구분’, ‘사업항목’ 머리글을 찾지 못했어요. 예산현액 조회 엑셀인지 확인해 주세요.');
+  const H=rows[h].map(norm),S=(rows[h+1]||[]).map(norm);
+  const ix=n=>H.indexOf(n);
+  const iK=ix('구분'),iI=ix('사업항목'),iC=ix('원가통계비목'),iB=ix('산출기초'),iDp=ix('예산부서');
+  let iD=S.findIndex(s=>s.startsWith('예산현액'));
+  if(iD<0) throw new Error('‘예산현액’ 열을 찾지 못했어요.');
+  const after=(f)=>{for(let j=iD+1;j<S.length;j++)if(f(S[j]))return j;return -1};
+  const iE=after(s=>s.includes('재배정액(-)')),iF=after(s=>s.includes('재배정액(+)')),
+    iG=after(s=>s.startsWith('원인행위액')),iH=after(s=>s.startsWith('지출액')),
+    iR=after(s=>s.includes('D-E+F-G')),iN=after(s=>s.includes('(N)')),iO=after(s=>s.includes('(O)')),iP=after(s=>s.includes('P=E-N'));
+  const g=(r,i)=>i<0?0:num(r[i]);
+  const amt=r=>({bud:g(r,iD),com:g(r,iG)+g(r,iN),spent:g(r,iH)+g(r,iO),rem:g(r,iR)+g(r,iP)});
+  const root={label:'',kids:[],level:-1};let stack=[root],total=null,cur=null,dept='';
+  for(let k=h+2;k<rows.length;k++){
+    const r=rows[k];if(!r||r.every(c=>c==null||c===''))continue;
+    const kind=String(r[iK]??'').trim(),raw=String(r[iI]??'');const lab=raw.trim();
+    if(kind==='합계'){total=amt(r);continue}
+    if(!lab||lab==='소계')continue;
+    if(iDp>=0&&r[iDp]&&!dept)dept=String(r[iDp]).trim();
+    const m=lab.match(/^\[(\d{3})\]\s*(.*)$/);
+    if(m){cur={label:m[2],mok:m[1],kind,kids:[],level:0,...amt(r)};root.kids.push(cur);stack=[root,cur];continue}
+    const ind=(raw.match(/^\s*/)[0]).length;const level=Math.floor(ind/2)+1;
+    const cm=String(r[iC]??'').match(/^\[(\d+)\]\s*(.*)$/);
+    const node={label:lab,level,kids:[],code:cm?cm[1]:'',codeName:cm?cm[2]:'',basis:String(r[iB]??'').trim(),...amt(r)};
+    while(stack.length>1&&stack[stack.length-1].level>=level)stack.pop();
+    if(stack.length===1){cur=cur||{label:kind||'예산',mok:'',kids:[],level:0,bud:0,com:0,spent:0,rem:0};if(!root.kids.includes(cur))root.kids.push(cur);stack=[root,cur]}
+    stack[stack.length-1].kids.push(node);stack.push(node);
+  }
+  const groups=root.kids;
+  if(!total){total={bud:0,com:0,spent:0,rem:0};groups.forEach(x=>{for(const k in total)total[k]+=x[k]})}
+  return {groups,total,dept};
+}
+const leaves=(groups)=>{const out=[];const walk=(n,path,mok)=>{if(n.code)out.push({...n,path,mok:n.code.slice(0,3)||mok});n.kids.forEach(c=>walk(c,n.label&&n.level>0?[...path,n.label]:path,mok))};groups.forEach(g=>g.kids.forEach(k=>walk(k,[],g.mok)));return out};
+const strip=s=>s.replace(/^(\d+\.|[가-힣]\.|\d+\))\s*/,'');
+const finger=t=>new Set(leaves(t.groups).map(l=>l.code+'|'+strip(l.label)));
+
+/* ---------- 상태 ---------- */
+let st={fy:new Date().getFullYear(),plans:[],plan:null,cards:[],sel:null,mine:false,from:'',to:'',docSel:[]};
+function save(){try{localStorage.setItem(KEY,JSON.stringify({cards:st.cards,docSel:st.docSel,plans:st.plans,fy:st.fy}))}catch(e){}}
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.plans)st.plans=v.plans;if(v&&v.fy)st.fy=v.fy;if(v&&v.cards&&v.cards.length){st.cards=v.cards;st.docSel=v.docSel||[];return true}}catch(e){}return false}
+const latest=c=>c.snaps[c.snaps.length-1];
+const prev=c=>c.snaps.length>1?c.snaps[c.snaps.length-2]:null;
+const fyOf=c=>c.fy||parseInt(String(c.snaps?.[0]?.at||'').slice(0,4))||new Date().getFullYear();
+const fyCards=()=>st.cards.filter(c=>fyOf(c)===st.fy);
+const vis=()=>fyCards().filter(c=>!st.mine||c.mine);
+function renderFy(){const ys=new Set([new Date().getFullYear(),new Date().getFullYear()-1,st.fy,...st.cards.map(fyOf)]);
+  $('#fy').innerHTML=[...ys].sort((a,b)=>b-a).map(y=>`<option value="${y}"${y===st.fy?' selected':''} style="color:#000">${y}</option>`).join('')}
+
+function addParsed(p,file){
+  const fp=finger(p);let best=null,score=0;
+  for(const c of fyCards()){const f=finger(latest(c));let inter=0;fp.forEach(x=>{if(f.has(x))inter++});const s=inter/Math.max(1,Math.max(fp.size,f.size));if(s>score){score=s;best=c}}
+  const snap={at:today(),file,groups:p.groups,total:p.total};
+  if(best&&score>=0.6){best.snaps.push(snap);if(best.snaps.length>24)best.snaps.shift();return {card:best,isNew:false}}
+  const first=p.groups.flatMap(g=>g.kids).map(k=>strip(k.label));
+  const card={fy:st.fy,id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:[...new Set(first)].join(', ')||file,policy:'',unit:'',detail:'',team:'',owner:'',mine:false,dept:p.dept,snaps:[snap]};
+  st.cards.push(card);return {card,isNew:true};
+}
+
+/* ---------- 요약 ---------- */
+function renderTop(){
+  const t={bud:0,com:0,spent:0,rem:0};vis().forEach(c=>{const x=latest(c).total;for(const k in t)t[k]+=x[k]});
+  $('#kBud').textContent=big(t.bud)+'원';$('#kCom').textContent=big(t.com)+'원';$('#kRem').textContent=big(t.rem)+'원';$('#kRate').textContent=pct(t.com,t.bud)+'%';
+  const b=t.bud||1;$('#meter').innerHTML=`<i style="width:${t.spent/b*100}%;background:var(--lime)"></i><i style="width:${Math.max(0,t.com-t.spent)/b*100}%;background:#8fd0b8"></i>`;
+  const dept=st.cards.find(c=>c.dept)?.dept;$('#sub').textContent=(dept?dept+' · ':'')+st.fy+' 회계연도 · '+(st.mine?'내 예산 ':'')+vis().length+'개 카드';renderFy();
+  $('#fAll').setAttribute('aria-pressed',!st.mine);$('#fMine').setAttribute('aria-pressed',st.mine);
+}
+function barHTML(x){const b=x.bud||1;return `<div class="bar"><i style="width:${x.spent/b*100}%;background:var(--g)"></i><i style="width:${Math.max(0,x.com-x.spent)/b*100}%;background:#8fd0b8"></i></div>`}
+function flags(card){const L=leaves(latest(card).groups);const t=[];if(L.some(l=>/\[특교\]|특별교부/.test(l.label+l.path.join(''))))t.push('<span class="tag f">특교</span>');if(L.some(l=>/국고/.test(l.label+l.path.join(''))))t.push('<span class="tag f">국고</span>');if(L.some(l=>/변경사용|전용/.test(l.basis)))t.push('<span class="tag">변경 이력</span>');return t.join('')}
+function renderCards(){
+  const tb=$('#cards tbody');const list=vis();
+  $('#cardsNote').textContent=list.length?'행을 누르면 상세가 열려요':'';
+  if(!list.length){tb.innerHTML=`<tr><td colspan="7"><div class="empty">${st.mine?'★ 표시한 카드가 없어요. 전체 보기에서 별을 눌러 내 예산을 표시하세요.':`${st.fy} 회계연도에 올린 엑셀이 없어요. 다른 연도는 위의 회계연도에서 고르세요.`}</div></td></tr>`;return}
+  tb.innerHTML=list.map(c=>{const x=latest(c).total,p=prev(c);const r=pct(x.com,x.bud);
+    let d='<span class="mut">첫 기록</span>';if(p){const dc=x.com-p.total.com,db=x.bud-p.total.bud;d=(dc?`<span class="dlt up">집행 +${esc(big(dc))}원</span>`:'<span class="dlt mut">집행 변동 없음</span>')+(db?`<br><span class="dlt">예산 ${db>0?'+':''}${esc(big(db))}원</span>`:'')+`<div class="mut" style="font-size:12px">${esc(p.at)} 대비</div>`}
+    const low=x.bud>0&&r<50?'<span class="tag w">집행 부진</span>':'';
+    return `<tr data-id="${esc(c.id)}"${st.sel===c.id?' style="background:var(--soft)"':''}><td><button class="star" data-star="${esc(c.id)}" aria-pressed="${c.mine}" aria-label="내 예산 표시">★</button></td>
+    <td class="nm"><b>${esc(c.name)}</b><div class="mut">${esc(c.detail||'세부사업 미입력')}${c.owner?' · '+esc(c.owner):''}</div>${flags(c)}${low}</td>
+    <td class="num">${won(x.bud)}</td><td class="num">${won(x.com)}</td><td class="num"><b>${won(x.rem)}</b></td><td><span class="num">${r}%</span>${barHTML(x)}</td><td>${d}</td></tr>`}).join('');
+}
+
+/* ---------- 상세 ---------- */
+const F=[['fy','회계연도'],['name','카드 이름'],['policy','정책사업'],['unit','단위사업'],['detail','세부사업'],['team','팀'],['owner','담당자']];
+function renderDetail(){
+  const c=st.cards.find(x=>x.id===st.sel);const sec=$('#detailSec');if(!c){sec.hidden=true;return}sec.hidden=false;
+  $('#dTitle').textContent=c.name;
+  $('#meta').innerHTML=F.map(([k,l])=>`<label>${l}<input data-k="${k}" value="${esc(k==='fy'?fyOf(c):c[k])}" placeholder="${k==='detail'?'예: 각종체육활동':''}"></label>`).join('');
+  const s=latest(c);const rows=[];
+  const walk=(n)=>{const lv=Math.min(n.level,4);const r=pct(n.com,n.bud);
+    const tags=(n.basis.match(/\[[^\]]+\]/g)||[]).map(t=>`<span class="tag${/변경|전용/.test(t)?' w':''}">${esc(t.slice(1,-1))}</span>`).join('');
+    const basis=n.basis.replace(/\[[^\]]+\]/g,'').trim();
+    const leafKey=n.code?esc(c.id+'|'+n.code+'|'+n.label):'';
+    rows.push(`<tr><td class="lv${lv}">${esc(n.label)}${tags?'<div>'+tags+'</div>':''}${basis?`<div class="basis">${esc(basis)}</div>`:''}</td><td>${n.code?`<span class="mut">${esc(n.code)}</span><div style="font-size:13px">${esc(n.codeName)}</div>`:''}</td><td class="num">${won(n.bud)}</td><td class="num">${won(n.com)}</td><td class="num">${n.code?'<b>'+won(n.rem)+'</b>':won(n.rem)}</td><td class="num">${r}%</td><td>${n.code?`<div class="dets"><button class="pick" data-from="${leafKey}">여기서</button><button class="pick" data-to="${leafKey}">여기로</button></div>`:''}</td></tr>`);
+    n.kids.forEach(walk)};
+  s.groups.forEach(g=>{rows.push(`<tr class="g"><td colspan="2">${g.mok?'['+esc(g.mok)+'] ':''}${esc(g.label)}</td><td class="num">${won(g.bud)}</td><td class="num">${won(g.com)}</td><td class="num">${won(g.rem)}</td><td class="num">${pct(g.com,g.bud)}%</td><td></td></tr>`);g.kids.forEach(walk)});
+  $('#tree tbody').innerHTML=rows.join('');
+  $('#snapBox').innerHTML='업로드 기록: '+c.snaps.map(x=>`${esc(x.at)} (집행 ${esc(big(x.total.com))}원)`).join(' → ');
+}
+
+/* ---------- 이동 판단 ---------- */
+function allLeaves(){const out=[];fyCards().forEach(c=>leaves(latest(c).groups).forEach(l=>out.push({key:c.id+'|'+l.code+'|'+l.label,card:c,leaf:l})));return out}
+function renderSelects(){
+  const L=allLeaves();const opt=(sel)=>'<option value="">선택하세요</option>'+st.cards.map(c=>`<optgroup label="${esc(c.name)}">`+L.filter(x=>x.card===c).map(x=>`<option value="${esc(x.key)}"${x.key===sel?' selected':''}>${esc(strip(x.leaf.label))} · ${esc(x.leaf.codeName)} (잔액 ${esc(big(x.leaf.rem))}원)</option>`).join('')+'</optgroup>').join('');
+  $('#jFrom').innerHTML=opt(st.from);$('#jTo').innerHTML=opt(st.to);
+}
+const ctx=l=>l.path.join(' ')+' '+l.label;
+function judge(){
+  const L=allLeaves();const a=L.find(x=>x.key===st.from),b=L.find(x=>x.key===st.to);const v=$('#verdict');
+  if(!a||!b){v.innerHTML='<div class="mut">옮길 곳과 받을 곳을 고르면, 지침에 따라 어떤 절차가 필요한지 알려 드려요.</div>';return}
+  if(a.key===b.key){v.innerHTML='<div class="mut">같은 항목이에요. 다른 항목을 골라 주세요.</div>';return}
+  const ma=a.leaf.mok,mb=b.leaf.mok,ga=ma[0],gb=mb[0],ca=a.card,cb=b.card;
+  const same=(x,y)=>x&&y&&x.trim()===y.trim();
+  let type='',who='',flow='',notes=[],warns=[];
+  const sameDetail=ca===cb||(same(ca.detail,cb.detail)&&(!ca.unit||!cb.unit||same(ca.unit,cb.unit)));
+  const sameUnit=sameDetail||same(ca.unit,cb.unit);
+  if(sameDetail||sameUnit){
+    if(ga===gb){type='변경사용';who='실·국장 결정';flow='변경사용 요구(사업부서) → 예산부서 협의 → 실·국장 결정 → 예산·회계부서 통보'}
+    else{type='전용';who='교육감 결정';flow='전용 요구(사업부서) → 예산부서 협조·심사 → 교육감 결정 → 지방의회 분기별 제출';notes.push(`목그룹이 달라요(${ma} → ${mb}). 같은 단위사업 안이라도 목그룹이 바뀌면 전용이에요.`)}
+    if(ca!==cb&&same(ca.detail,cb.detail)&&(!ca.unit||!cb.unit))notes.push('세부사업 이름이 같아서 같은 세부사업으로 봤어요. 단위사업까지 입력하면 더 정확해요.');
+    if(ca!==cb&&!sameDetail)notes.push('같은 단위사업 안 다른 세부사업 간 이동이에요.');
+  }else if(ca.policy&&cb.policy&&!same(ca.policy,cb.policy)){type='이용';who='지방의회 의결';flow='이용 요구(사업부서) → 예산부서 검토 → 지방의회 의결 → 교육감 확정';warns.push('정책사업 간 이동은 집행부 재량이 아니에요. 예산총칙에 미리 승인된 경우가 아니면 의회 의결이 필요해요.')}
+  else if(ca.unit&&cb.unit&&(!ca.policy||!cb.policy||same(ca.policy,cb.policy))){type='전용';who='교육감 결정';flow='전용 요구(사업부서) → 예산부서 협조·심사 → 교육감 결정 → 지방의회 분기별 제출';if(!ca.policy||!cb.policy)notes.push('정책사업이 비어 있어 같은 정책사업으로 가정했어요.')}
+  else{v.innerHTML=`<div class="mut">판단하려면 정보가 더 필요해요.</div><div class="note">두 카드(<b>${esc(ca.name)}</b>, <b>${esc(cb.name)}</b>)의 <b>정책사업·단위사업·세부사업</b>을 카드 상세에서 입력해 주세요.</div>`;return}
+  if(ga==='1'&&ma!==mb)warns.push('인건비는 다른 목으로 전용할 수 없어요.');
+  if(ma==='420'&&(ma!==mb||(type==='전용')))warns.push('시설비 및 부대비(420)는 다른 목이나 다른 단위사업의 세부사업으로 전용할 수 없어요. 같은 세부사업 안 세목 간 변경사용만 가능해요.');
+  if(ma==='510'&&ma!==mb)warns.push('상환금(510)은 다른 목으로 전용할 수 없어요(원금과 이자 간은 가능).');
+  if(/업무추진비/.test(b.leaf.codeName+b.leaf.label))warns.push('업무추진비에 충당하려고 다른 목에서 옮겨 올 수 없어요.');
+  if(/변경사용|전용/.test(a.leaf.basis))warns.push('보내는 항목에 이미 변경사용·전용 기록이 있어요. 전용·변경한 예산은 다시 전용하거나 변경사용할 수 없어요.');
+  if(/변경사용|전용/.test(b.leaf.basis)&&/감\]/.test(b.leaf.basis))warns.push('받는 항목도 변경 기록이 있어요. 재변경에 해당하지 않는지 확인하세요.');
+  const fa=/\[특교\]|특별교부|국고/.test(ctx(a.leaf)),fb=/\[특교\]|특별교부|국고/.test(ctx(b.leaf));
+  if(fa||fb)warns.push(`${fa?'보내는':'받는'} 항목이 특별교부금·국고 같은 지정 재원이에요. 교부 목적 밖으로는 쓸 수 없으니 재원 조건부터 확인하세요.`);
+  const amt=num($('#jAmt').value);if(amt>0&&amt>a.leaf.rem)warns.push(`옮길 금액(${won(amt)}원)이 보내는 항목의 잔액(${won(a.leaf.rem)}원)보다 커요.`);
+  v.innerHTML=`<div class="mut">${esc(strip(a.leaf.label))} → ${esc(strip(b.leaf.label))}</div><div class="big">${type}</div>
+  <dl><dt>승인</dt><dd>${who}</dd><dt>절차</dt><dd>${flow}</dd><dt>보내는 잔액</dt><dd class="num" style="text-align:left">${won(a.leaf.rem)}원</dd></dl>
+  ${warns.map(w=>`<div class="warn">${esc(w)}</div>`).join('')}${notes.map(n=>`<div class="note">${esc(n)}</div>`).join('')}
+  <div class="mut" style="margin-top:10px">목그룹은 편성목 첫 자리로 추정했어요. 최종 판단은 예산부서와 확인하세요.</div>`;
+}
+
+/* ---------- 문서 ---------- */
+function docRows(){
+  const out=[];fyCards().filter(c=>st.docSel.includes(c.id)).forEach(c=>{const s=latest(c);
+    out.push({t:'card',label:c.name+(c.detail?` (${c.detail})`:''),bud:s.total.bud});
+    const walk=n=>{out.push({t:n.code?'leaf':'node',level:n.level,label:n.label,code:n.codeName,basis:(n.basis.split('\n').map(x=>x.trim()).filter(x=>x&&!/^\[(변경|전용)/.test(x)).pop()||''),bud:n.bud});n.kids.forEach(walk)};
+    s.groups.forEach(g=>g.kids.forEach(walk))});
+  return out}
+const k=n=>Math.round(n/1000).toLocaleString('ko-KR');
+function renderDoc(){
+  $('#docPick').innerHTML=fyCards().map(c=>`<label><input type="checkbox" data-doc="${esc(c.id)}"${st.docSel.includes(c.id)?' checked':''} style="min-height:0;width:18px;height:18px">${esc(c.name)}</label>`).join('')||'<span class="mut">카드가 없어요.</span>';
+  const R=docRows();if(!R.length){$('#doc').innerHTML='<div style="color:#666">위에서 카드를 하나 이상 고르세요.</div>';return}
+  const tot=R.filter(r=>r.t==='card').reduce((a,r)=>a+r.bud,0);
+  $('#doc').innerHTML=`<h3>□ 소요 예산: 총 ${k(tot)}천원</h3><table id="docT"><thead><tr><th>구분</th><th>세부 내역</th><th>원가통계목</th><th>산출기초</th><th>금액(천원)</th></tr></thead><tbody>`+
+  R.map(r=>r.t==='card'?`<tr class="sum"><td colspan="4">${esc(r.label)}</td><td style="text-align:right">${k(r.bud)}</td></tr>`:
+    `<tr><td>${r.level===1?esc(r.label):''}</td><td>${r.level>1?esc('　'.repeat(r.level-2)+r.label):''}</td><td>${esc(r.code)}</td><td>${esc(r.basis.replace(/\[[^\]]+\]/g,''))}</td><td style="text-align:right">${k(r.bud)}</td></tr>`).join('')+
+  `<tr class="sum"><td colspan="4" style="text-align:center">합계</td><td style="text-align:right">${k(tot)}</td></tr></tbody></table>`;
+}
+function say(t){$('#msg').textContent=t}
+
+/* ---------- 이벤트 ---------- */
+function all(){renderTop();renderCards();renderGroups();renderDetail();renderSelects();judge();renderDoc()}
+async function handleFiles(files){
+  if(typeof XLSX==='undefined'){say('엑셀 읽기 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');return}
+  const res=[];
+  for(const f of files){try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null,raw:true});
+    if(st.cards.some(c=>c.demo)){st.cards=st.cards.filter(c=>!c.demo);st.sel=null;st.from=st.to=''}
+    const r=addParsed(parse(rows),f.name);res.push(`${r.card.name}: ${r.isNew?'새 카드':'기록 추가'}`);if(!st.sel)st.sel=r.card.id;if(r.isNew)st.docSel.push(r.card.id)}
+  catch(e){res.push(`${f.name}: ${e.message}`)}}
+  save();all();const mo=new Date().getMonth()+1;say(res.join(' · ')+(mo<=2&&st.fy===new Date().getFullYear()?` · ${st.fy} 회계연도로 넣었어요. 작년 예산이면 카드 상세에서 회계연도를 ${st.fy-1}로 바꾸세요.`:''));$('#demoNote').textContent='';
+}
+$('#file').addEventListener('change',e=>{handleFiles([...e.target.files]);e.target.value=''});
+const dz=$('#drop');['dragover','dragenter'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));
+['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));
+document.addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])];if(f.length)handleFiles(f)});
+$('#fy').onchange=e=>{st.fy=parseInt(e.target.value);st.sel=null;st.from=st.to='';save();all()};
+$('#fAll').onclick=()=>{st.mine=false;all()};$('#fMine').onclick=()=>{st.mine=true;all()};
+$('#cards').addEventListener('click',e=>{const s=e.target.closest('[data-star]');if(s){const c=st.cards.find(x=>x.id===s.dataset.star);c.mine=!c.mine;save();all();return}
+  const tr=e.target.closest('tr[data-id]');if(tr){st.sel=st.sel===tr.dataset.id?null:tr.dataset.id;renderCards();renderDetail();if(st.sel)$('#detailSec').scrollIntoView({behavior:'smooth',block:'start'})}});
+$('#meta').addEventListener('change',e=>{if(e.target.dataset.k==='fy'){const c=st.cards.find(x=>x.id===st.sel);const y=parseInt(e.target.value);if(c&&y>2000&&y<2100&&y!==fyOf(c)){c.fy=y;save();say(`‘${c.name}’ 카드를 ${y} 회계연도로 옮겼어요.`);st.sel=null;st.from=st.to='';all()}}});
+$('#meta').addEventListener('input',e=>{const c=st.cards.find(x=>x.id===st.sel);if(!c||!e.target.dataset.k||e.target.dataset.k==='fy')return;c[e.target.dataset.k]=e.target.value;save();renderTop();renderCards();renderGroups();renderSelects();judge();renderDoc();$('#dTitle').textContent=c.name});
+$('#tree').addEventListener('click',e=>{const b=e.target.closest('.pick');if(!b)return;if(b.dataset.from)st.from=b.dataset.from;if(b.dataset.to)st.to=b.dataset.to;renderSelects();judge();say(b.dataset.from?'보내는 항목을 골랐어요. 받을 항목의 ‘여기로’를 누르세요.':'받는 항목을 골랐어요. 아래 판단 결과를 확인하세요.');if(st.from&&st.to)$('#judgeSec').scrollIntoView({behavior:'smooth'})});
+$('#jFrom').onchange=e=>{st.from=e.target.value;judge()};$('#jTo').onchange=e=>{st.to=e.target.value;judge()};
+$('#jAmt').addEventListener('input',e=>{const n=num(e.target.value);e.target.value=n?won(n):'';judge()});
+$('#dSnaps').onclick=()=>{$('#snapBox').hidden=!$('#snapBox').hidden};
+let delArm=0;$('#dDel').onclick=e=>{if(Date.now()-delArm>3000){delArm=Date.now();e.target.textContent='한 번 더 누르면 삭제';setTimeout(()=>e.target.textContent='카드 삭제',3000);return}
+  st.cards=st.cards.filter(c=>c.id!==st.sel);st.docSel=st.docSel.filter(x=>x!==st.sel);st.sel=null;st.from=st.to='';e.target.textContent='카드 삭제';save();all()};
+$('#docPick').addEventListener('change',e=>{const id=e.target.dataset.doc;if(!id)return;st.docSel=e.target.checked?[...st.docSel,id]:st.docSel.filter(x=>x!==id);save();renderDoc()});
+$('#cpDoc').onclick=async()=>{const t=$('#docT');if(!t)return say('먼저 카드를 고르세요.');const html=t.outerHTML.replace('<table','<table border="1" style="border-collapse:collapse"');
+  const text=[...t.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()).join('\t')).join('\n');
+  try{if(window.ClipboardItem){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})])}else await navigator.clipboard.writeText(text);say('표를 복사했어요. 한글이나 엑셀에 붙여넣으세요.')}catch(err){try{await navigator.clipboard.writeText(text);say('표를 텍스트로 복사했어요.')}catch(e2){say('이 화면에서는 복사가 막혀 있어요. 표를 드래그해서 복사하세요.')}}};
+$('#xlDoc').onclick=()=>{const t=$('#docT');if(!t||typeof XLSX==='undefined')return say('먼저 카드를 고르세요.');try{const wb=XLSX.utils.table_to_book(t,{sheet:'예산내역'});XLSX.writeFile(wb,'사업계획서_예산내역.xlsx');say('엑셀 파일을 저장했어요.')}catch(e){say('이 미리보기 창에서는 파일 저장이 막혀 있어요. ‘표 복사’를 쓰거나, 내 컴퓨터에서 이 페이지를 열면 저장돼요.')}};
+
+/* HWPX 사업계획서 생성기: section0.xml 문자열을 받아 plan 내용으로 바꾼 문자열을 돌려줌 */
+const HG=(()=>{
+const xe=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+// 최상위 요소 분리 (<hp:p ...>...</hp:p>)
+function topParas(sec){
+  const start=sec.indexOf('<hp:p ');const end=sec.lastIndexOf('</hs:sec>');
+  const head=sec.slice(0,start),tail=sec.slice(end);const body=sec.slice(start,end);
+  const out=[];let i=0;
+  while(i<body.length){
+    const s=body.indexOf('<hp:p ',i);if(s<0)break;
+    let depth=0,j=s;
+    const re=/<hp:p [^>]*?(\/?)>|<\/hp:p>/g;re.lastIndex=s;let m;
+    while((m=re.exec(body))){
+      if(m[0].startsWith('</')){depth--;if(depth===0){j=re.lastIndex;break}}
+      else if(m[1]!=='/')depth++;
+      else if(depth===0){j=re.lastIndex;break}
+    }
+    out.push(body.slice(s,j));i=j;
+  }
+  return {head,tail,paras:out};
+}
+const noLs=x=>x.replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g,'');
+function lineFrom(tpl,text){ // 문단 템플릿의 첫 run 서식으로 텍스트 교체
+  const cp=(tpl.match(/<hp:run charPrIDRef="(\d+)"/)||[])[1]||'0';
+  const open=tpl.match(/^<hp:p [^>]*>/)[0];
+  return open+`<hp:run charPrIDRef="${cp}">`+(text===''?'':`<hp:t>${xe(text)}</hp:t>`)+'</hp:run></hp:p>';
+}
+// 셀(tc) 안 첫 문단 텍스트 교체, 나머지 문단 제거. 줄바꿈은 lineBreak
+function setTc(tc,text){
+  const a=tc.indexOf('<hp:subList');const b=tc.indexOf('</hp:subList>');
+  const sub=tc.slice(a,b);const subOpen=sub.match(/^<hp:subList[^>]*>/)[0];
+  const firstP=sub.slice(subOpen.length).match(/<hp:p [^>]*>[\s\S]*?<\/hp:p>/)[0];
+  const cp=(firstP.match(/<hp:run charPrIDRef="(\d+)"/)||[])[1]||'0';
+  const pOpen=firstP.match(/^<hp:p [^>]*>/)[0];
+  const body=String(text??'').split('\n').map(xe).join('<hp:lineBreak/>');
+  return tc.slice(0,a)+subOpen+pOpen+`<hp:run charPrIDRef="${cp}"><hp:t>${body}</hp:t></hp:run></hp:p>`+tc.slice(b);
+}
+function setTcRuns(tc,runsXml){
+  const a=tc.indexOf('<hp:subList');const b=tc.indexOf('</hp:subList>');
+  const sub=tc.slice(a,b);const subOpen=sub.match(/^<hp:subList[^>]*>/)[0];
+  const ps=[...sub.slice(subOpen.length).matchAll(/<hp:p [^>]*>[\s\S]*?<\/hp:p>/g)].map(m=>m[0]);
+  const out=runsXml.map((r,i)=>{const p=ps[Math.min(i,ps.length-1)];return p.match(/^<hp:p [^>]*>/)[0]+r+'</hp:p>'}).join('');
+  return tc.slice(0,a)+subOpen+out+tc.slice(b);
+}
+const tcs=tbl=>[...tbl.matchAll(/<hp:tc [\s\S]*?<\/hp:tc>/g)].map(m=>m[0]);
+const addr=tc=>{const m=tc.match(/<hp:cellAddr colAddr="(\d+)" rowAddr="(\d+)"/);return [+m[2],+m[1]]};
+function mapCells(xml,fn){ // fn(r,c,tc)=>tc
+  return xml.replace(/<hp:tc [\s\S]*?<\/hp:tc>/g,tc=>{const [r,c]=addr(tc);return fn(r,c,tc)??tc});
+}
+let COMPOSE='';
+const box=(label,on,cp)=>`<hp:t>${xe(label)} </hp:t>`+(on&&COMPOSE?COMPOSE:'<hp:t>□</hp:t>');
+const k=n=>Math.round(n).toLocaleString('ko-KR');
+
+function build(sec,P){
+  COMPOSE=(sec.match(/<hp:compose [\s\S]*?<\/hp:compose>/)||[''])[0];
+  const {head,tail,paras}=topParas(sec);
+  const p=paras.slice();
+  const C=P.check||{};
+  // 1) 사전 검토사항 표 (문단 3)
+  p[3]=mapCells(p[3],(r,c,tc)=>{
+    const run=x=>`<hp:run charPrIDRef="${(tc.match(/<hp:run charPrIDRef="(\d+)"/)||[])[1]||'0'}">${x}</hp:run>`;
+    if(r===1&&c===1)return setTcRuns(tc,[run(box('신규사업',C.type==='신규'))]);
+    if(r===1&&c===2)return setTcRuns(tc,[run(box('계속사업',C.type==='계속')+(C.since?`<hp:t>(${xe(C.since)})</hp:t>`:''))]);
+    if(r===1&&c===5)return setTcRuns(tc,[run(box('공약사업',C.pledge))]);
+    if(r===1&&c===7)return setTcRuns(tc,[run(box('목적지정사업',C.purpose))]);
+    if(r===2&&c===1)return setTc(tc,'사업비 '+P.budgetLine);
+    if(r===3&&c===1)return setTcRuns(tc,[run(box('홍보예산포함',C.promo))]);
+    if(r===3&&c===7)return setTc(tc,C.promoHow||'(해당방법 기술)');
+    if(r===4&&c===1)return setTcRuns(tc,[run(box('명시이월',C.carry))]);
+    if(r===5&&c===1){const M=C.method||[];const on=x=>M.includes(x);
+      return setTcRuns(tc,[run(box('직접(직영, 일반용역)',on('직접'))+'<hp:t>      </hp:t>'+box('재배정',on('재배정'))+'<hp:t>     </hp:t>'+box('민간위탁',on('민간위탁'))+'<hp:t>     </hp:t>'+box('공공대행',on('공공대행'))),
+        run(box('보조금',on('보조금'))+'<hp:t>          </hp:t>'+box('학교회계전출금',on('학교회계전출금'))+'<hp:t>         </hp:t>'+box('기타',on('기타'))+`<hp:t> (${xe(C.methodEtc||'               ')})</hp:t>`)])}
+    const pre=C.pre||[];const map={'6,4':0,'6,8':1,'7,4':2,'7,8':3,'8,4':4,'8,8':5,'9,4':6,'9,8':7};
+    const ix=map[r+','+c];if(ix!=null&&pre[ix]!=null)return setTc(tc,pre[ix]);
+  });
+  p[3]=noLs(p[3]);
+  // 2) 제목 (문단 4)
+  p[4]=noLs(mapCells(p[4],(r,c,tc)=>r===1&&c===0?setTc(tc,P.title):null));
+  // 3) 본문
+  const L1=paras[7],L2=paras[8],BL=paras[17];
+  const lines=arr=>arr.map(t=>t===''?noLs(BL):lineFrom(L2,t));
+  const ind=(txt)=>{let deep=false;return String(txt||'').split('\n').map(s=>{if(/^\s/.test(s))return s.replace(/\s+$/,'');const t=s.trim();if(!t)return '';
+    if(/^[가-하]\./.test(t)){deep=false;return '  '+t}if(/^\d+\)/.test(t)){deep=true;return '    '+t}if(/^[-·※]/.test(t))return (deep?'      ':'    ')+t;return '    '+t})};
+  const secI=['  가. 사업근거',...(P.basis||[]).map(x=>'    - '+x),'  나. 사업목적',...(P.goals||[]).map(x=>'    - '+x),'  다. 사업예산: '+P.budgetLine,''];
+  const secII=[...ind(P.content),''];
+  const secIV=[...ind(P.results),''];
+  const secV=[...ind(P.effects)];
+  const hdIV=noLs(mapCells(paras[32],(r,c,tc)=>c===1?setTc(tc,' '+(P.year-1)+'년 추진실적'):null));
+  // 4) 예산표
+  const tblP=paras[31];
+  const ts=tblP.indexOf('<hp:tbl '),te=tblP.indexOf('</hp:tbl>');
+  const tbl=tblP.slice(ts,te);
+  const trs=[...tbl.matchAll(/<hp:tr>[\s\S]*?<\/hp:tr>/g)].map(m=>m[0]);
+  const tblHead=tbl.slice(0,tbl.indexOf('<hp:tr>'));
+  const setRow=(tr,r)=>tr.replace(/rowAddr="\d+"/g,`rowAddr="${r}"`);
+  const yr=(tr)=>mapCells(tr,(r,c,tc)=>r===0&&c===2?setTc(tc,P.year+'년'):r===0&&c===4?setTc(tc,(P.year-1)+'년'):null);
+  const rows=P.rows||[];
+  const dataTr=trs[2];
+  const body=rows.map((x,i)=>setRow(mapCells(dataTr,(r,c,tc)=>setTc(tc,[x.name,x.src,x.calcA,k(x.amtA),x.calcB,k(x.amtB),k(x.amtA-x.amtB),x.note][c]??'')),2+i));
+  const tA=rows.reduce((a,x)=>a+x.amtA,0),tB=rows.reduce((a,x)=>a+x.amtB,0);
+  const sumTr=setRow(mapCells(trs[trs.length-1],(r,c,tc)=>c===3?setTc(tc,k(tA)):c===5?setTc(tc,k(tB)):c===6?setTc(tc,k(tA-tB)):null),2+rows.length);
+  const newTbl=tblHead.replace(/rowCnt="\d+"/,`rowCnt="${3+rows.length}"`)+yr(trs[0])+trs[1]+body.join('')+sumTr;
+  const tblOut=noLs(tblP.slice(0,ts)+newTbl+tblP.slice(te));
+  const out=[...p.slice(0,7),...lines(secI),noLs(paras[18]),...lines(secII),noLs(paras[29]),noLs(paras[30]),tblOut,hdIV,...lines(secIV),noLs(paras[40]),...lines(secV)];
+  return head+out.join('')+tail;
+}
+return {build,topParas};
+})();
+
+
+
+/* ---------- 통합 보기 ---------- */
+let grpBy='detail';const grpOpen=new Set();
+const GN={detail:'세부사업',team:'팀',owner:'담당자',mok:'편성목',src:'재원'};
+function groupData(){
+  const G=new Map();const put=(key,m)=>{if(!G.has(key))G.set(key,{key,bud:0,com:0,spent:0,rem:0,mem:[]});const g=G.get(key);['bud','com','spent','rem'].forEach(x=>g[x]+=m[x]);g.mem.push(m)};
+  vis().forEach(c=>{const s=latest(c);
+    if(['detail','team','owner'].includes(grpBy)){put((c[grpBy]||'').trim()||`(${GN[grpBy]} 미입력)`,{label:c.name,...s.total});return}
+    s.groups.forEach(g=>{const lv=leaves([g]);lv.forEach(l=>{
+      const key=grpBy==='mok'?(l.mok?`[${l.mok}] ${g.label}`:g.label):(/특교|특별교부/.test(ctx(l))?'특별교부금(특교)':/국고/.test(ctx(l))?'국고':/비법정/.test(ctx(l))?'비법정':'자체');
+      put(key,{label:c.name+' · '+(l.level>=3&&l.path.length?strip(l.path[l.path.length-1])+' ':'')+strip(l.label)+(l.codeName?' ('+l.codeName+')':''),bud:l.bud,com:l.com,spent:l.spent,rem:l.rem})})})});
+  return [...G.values()].sort((a,b)=>b.bud-a.bud)}
+function renderGroups(){
+  document.querySelectorAll('#gtabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===grpBy));
+  const D=groupData();const tb=$('#grp tbody');
+  $('#grpNote').textContent=['detail','team','owner'].includes(grpBy)?`카드 상세에서 입력한 ${GN[grpBy]}로 묶어요. 행을 누르면 속한 카드가 펼쳐져요.`:'모든 카드의 세부 항목(원가통계목)을 모아 묶어요. 행을 누르면 항목이 펼쳐져요.';
+  if(!D.length){tb.innerHTML='<tr><td colspan="6"><div class="empty">보여 줄 카드가 없어요.</div></td></tr>';$('#grp tfoot').innerHTML='';return}
+  const row=(g,i)=>{const o=grpOpen.has(grpBy+'|'+g.key);const r=pct(g.com,g.bud);
+    return `<tr class="gr" data-gk="${esc(g.key)}" aria-expanded="${o}"><td><span class="car">▸</span><b>${esc(g.key)}</b></td><td class="num">${g.mem.length}</td><td class="num">${won(g.bud)}</td><td class="num">${won(g.com)}</td><td class="num"><b>${won(g.rem)}</b></td><td><span class="num">${r}%</span>${barHTML(g)}</td></tr>`+
+    (o?g.mem.slice().sort((a,b)=>b.bud-a.bud).map(m=>`<tr class="mem"><td>${esc(m.label)}</td><td></td><td class="num">${won(m.bud)}</td><td class="num">${won(m.com)}</td><td class="num">${won(m.rem)}</td><td class="num">${pct(m.com,m.bud)}%</td></tr>`).join(''):'')};
+  tb.innerHTML=D.map(row).join('');
+  const t=D.reduce((a,g)=>{['bud','com','rem'].forEach(x=>a[x]+=g[x]);return a},{bud:0,com:0,rem:0});
+  $('#grp tfoot').innerHTML=`<tr><td>전체 (${D.length}개 ${GN[grpBy]})</td><td></td><td class="num">${won(t.bud)}</td><td class="num">${won(t.com)}</td><td class="num">${won(t.rem)}</td><td class="num">${pct(t.com,t.bud)}%</td></tr>`}
+$('#gtabs').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b){grpBy=b.dataset.g;renderGroups()}});
+$('#grp').addEventListener('click',e=>{const tr=e.target.closest('tr.gr');if(!tr)return;const k=grpBy+'|'+tr.dataset.gk;grpOpen.has(k)?grpOpen.delete(k):grpOpen.add(k);renderGroups()});
+/* ---------- 사업계획서 ---------- */
+const TPL_B64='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';
+const PRE=['①중기재정계획반영','②재정투자심사','③공유재산관리계획 반영','④지방보조금심의','⑤정책연구용역심의','⑥공무국외여행심사','⑦정수물품취득승인','⑧위탁·대행 시의회 동의'];
+const METHODS=['직접','재배정','민간위탁','공공대행','보조금','학교회계전출금','기타'];
+const SRCS=['자체','특교','국고','비법정','기타'];
+const curY=new Date().getFullYear();
+function newPlan(o={}){return Object.assign({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),year:curY+1,name:'새 사업',title:'',cardIds:[],
+  check:{type:'계속',since:'',pledge:false,purpose:false,promo:false,promoHow:'',carry:false,method:['직접'],methodEtc:'',pre:PRE.map(()=>'비대상')},
+  basis:'',goals:'',content:'',results:'',effects:'',rows:[]},o)}
+const titleOf=p=>p.title||`${p.year}년도 ${p.name} 계획(안)`;
+// 산출기초 계산 (천원 단위). 여러 항이면 합산
+function calc(s){s=String(s||'');const re=/(\d[\d,]*(?:\.\d+)?)\s*(천원|원)((?:\s*[×xX*]\s*\d[\d,]*(?:\.\d+)?\s*[^\d×xX*\s,()=]*)*)/g;let m,sum=0,hit=false;
+  while((m=re.exec(s))){hit=true;let v=num(m[1])*(m[2]==='원'?0.001:1);(m[3].match(/\d[\d,]*(?:\.\d+)?/g)||[]).forEach(x=>v*=num(x));sum+=v}
+  return hit?Math.round(sum*1000)/1000:null}
+const amtOf=(c,a)=>a!==''&&a!=null?num(a):(calc(c)??0);
+const rowVals=r=>({A:amtOf(r.calcA,r.amtA),B:amtOf(r.calcB,r.amtB)});
+function budgetLine(p){const by={};let t=0;p.rows.forEach(r=>{const a=rowVals(r).A;t+=a;by[r.src||'자체']=(by[r.src||'자체']||0)+a});
+  const ks=Object.keys(by).filter(x=>by[x]);if(ks.length<=1)return `${kk(t)}천원(${ks[0]||'자체'})`;
+  const ord=['특교','국고','비법정','자체','기타'];ks.sort((a,b)=>ord.indexOf(a)-ord.indexOf(b));return `${kk(t)}천원(${ks.map(x=>x+' '+kk(by[x])+'천원').join(', ')})`}
+const kk=n=>Number(Math.round(n*1000)/1000).toLocaleString('ko-KR',{maximumFractionDigits:3});
+const lines=s=>String(s||'').split('\n').map(x=>x.trim().replace(/^[-·]\s*/,'')).filter(Boolean);
+
+function checks(p){
+  const W=[];const add=(lv,t)=>W.push({lv,t});
+  p.rows.forEach((r,i)=>{const n=r.name||`${i+1}번째 행`;
+    [['A',r.calcA,r.amtA],['B',r.calcB,r.amtB]].forEach(([w,c,a])=>{const cv=calc(c);if(a!==''&&a!=null&&cv!=null&&Math.abs(cv-num(a))>=0.5)add('w',`${n}: ${w==='A'?p.year:p.year-1}년 산출기초(${c}) 계산값은 ${kk(cv)}인데 예산이 ${kk(num(a))}이에요.`);
+      if(c&&cv==null&&(a===''||a==null))add('w',`${n}: ${w==='A'?p.year:p.year-1}년 산출기초를 계산할 수 없어 금액을 직접 넣어야 해요.`)});
+    if(!r.name)add('w',`${i+1}번째 행에 사업명이 없어요.`)});
+  if(!p.rows.length)add('w','Ⅲ 예산 계획에 행이 없어요.');
+  const yr=new RegExp('(\\d{4})년\\s*(\\d{1,2})월\\s*~\\s*(?:(\\d{4})년\\s*)?(\\d{1,2})월','g');let m;
+  const body=p.content+'\n'+p.results;
+  while((m=yr.exec(body))){const s1=+m[1]*12+ +m[2],e1=(+(m[3]||m[1]))*12+ +m[4];if(e1<s1)add('w',`기간이 거꾸로예요: “${m[0]}”`)}
+  const old=[...new Set((p.content.match(/(20\d\d)\s*(?:년|\.)/g)||[]).map(x=>+x.slice(0,4)).filter(y=>y<p.year))];
+  if(old.length)add('i',`Ⅱ 사업내용에 ${old.join(', ')}년이 남아 있어요. 사업기간·추진일정이 ${p.year}년 기준인지 확인하세요.`);
+  if(/사림/.test(p.content+p.rows.map(r=>r.calcA+r.calcB).join('')))add('i','“사림”이 있어요. “사립”의 오타인지 확인하세요.');
+  const linked=st.cards.filter(c=>p.cardIds.includes(c.id));
+  if(linked.length){const cur=linked.reduce((a,c)=>a+latest(c).total.bud,0)/1000;const tB=p.rows.reduce((a,r)=>a+rowVals(r).B,0);
+    if(Math.abs(cur-tB)>=1)add('i',`${p.year-1}년 예산(B) 합계 ${kk(tB)}천원이 연결된 카드의 예산현액 ${kk(cur)}천원과 달라요. 본예산 기준으로 적었다면 정상이에요.`)}
+  if(!lines(p.basis).length)add('i','사업근거가 비어 있어요.');
+  return W}
+
+function renderPlanList(){
+  $('#plList').innerHTML=st.plans.length?st.plans.slice().sort((a,b)=>b.year-a.year).map(p=>{const t=p.rows.reduce((a,r)=>a+rowVals(r).A,0);const w=checks(p).filter(x=>x.lv==='w').length;
+    return `<button class="it" data-pl="${esc(p.id)}" aria-current="${st.plan===p.id}"><b>${esc(p.name)}</b><span>${p.year}년 · ${esc(kk(t))}천원${w?` · <span style="color:var(--coral)">확인 ${w}건</span>`:''}</span></button>`}).join(''):'<div class="mut">아직 사업계획서가 없어요.</div>'}
+
+function rowsHTML(p){
+  const tr=(r,i)=>{const v=rowVals(r);const bad=checks({...p,rows:[r],content:'',results:'',basis:'x',cardIds:[]}).some(x=>x.lv==='w');
+    return `<tr data-ri="${i}"${bad?' class="bad"':''}><td><input data-k="name" value="${esc(r.name)}" aria-label="사업명"></td>
+    <td><select data-k="src" aria-label="재원">${SRCS.map(s=>`<option${s===(r.src||'자체')?' selected':''}>${s}</option>`).join('')}</select></td>
+    <td><input data-k="calcA" value="${esc(r.calcA)}" placeholder="48,000천원×1회" aria-label="${p.year}년 산출기초"></td>
+    <td><input data-k="amtA" value="${esc(r.amtA)}" placeholder="${esc(kk(calc(r.calcA)??0))}" inputmode="decimal" aria-label="${p.year}년 예산"></td>
+    <td><input data-k="calcB" value="${esc(r.calcB)}" aria-label="${p.year-1}년 산출기초"></td>
+    <td><input data-k="amtB" value="${esc(r.amtB)}" placeholder="${esc(kk(calc(r.calcB)??0))}" inputmode="decimal" aria-label="${p.year-1}년 예산"></td>
+    <td class="c" data-d>${kk(v.A-v.B)}</td><td><input data-k="note" value="${esc(r.note)}" aria-label="비고"></td><td><button class="x" data-del="${i}" aria-label="행 삭제">×</button></td></tr>`};
+  const tA=p.rows.reduce((a,r)=>a+rowVals(r).A,0),tB=p.rows.reduce((a,r)=>a+rowVals(r).B,0);
+  return `<table class="rows"><thead><tr><th style="width:17%">사업명</th><th style="width:8%">재원</th><th style="width:17%">${p.year}년 산출기초</th><th style="width:9%">예산(A)</th><th style="width:17%">${p.year-1}년 산출기초</th><th style="width:9%">예산(B)</th><th class="num" style="width:8%">증감</th><th>비고</th><th></th></tr></thead>
+  <tbody>${p.rows.map(tr).join('')}</tbody><tfoot><tr><td colspan="3">합계 (천원)</td><td class="c" id="tA">${kk(tA)}</td><td></td><td class="c" id="tB">${kk(tB)}</td><td class="c" id="tD">${kk(tA-tB)}</td><td colspan="2"></td></tr></tfoot></table>`}
+
+function renderChecks(p){const W=checks(p);$('#plChk').innerHTML=`<h4>자동 점검</h4>`+(W.length?W.map(w=>`<div class="${w.lv==='w'?'warn':'note'}">${esc(w.t)}</div>`).join(''):'<div class="ok">산출기초, 금액, 합계, 기간에서 맞지 않는 곳이 없어요.</div>');
+  $('#plBud').textContent=budgetLine(p)}
+
+function renderEd(){
+  const p=st.plans.find(x=>x.id===st.plan);const ed=$('#plEd');
+  if(!p){ed.innerHTML='<div class="empty">왼쪽에서 사업계획서를 고르거나 새로 만드세요.</div>';return}
+  const C=p.check;const ck=(f,l)=>`<label><input type="checkbox" data-c="${f}"${C[f]?' checked':''}>${l}</label>`;
+  ed.innerHTML=`
+  <div class="row-h" style="margin-bottom:6px"><div><div class="mut">${p.year}년 본예산 사업계획서</div><h2 id="plTitle">${esc(titleOf(p))}</h2></div>
+    <div class="acts"><button class="btn-p" id="plHwpx">한글(hwpx)로 저장</button><button id="plPrev">미리보기</button><button id="plNext">${p.year+1}년으로 복사</button><button id="plDel">삭제</button></div></div>
+  <div class="grid2"><label class="f">사업 이름<input class="w" data-f="name" value="${esc(p.name)}"></label><label class="f">연도<input class="w" data-f="year" inputmode="numeric" value="${p.year}"></label><label class="f" style="grid-column:1/-1">문서 제목 (비우면 자동)<input class="w" data-f="title" value="${esc(p.title)}" placeholder="${esc(`${p.year}년도 ${p.name} 계획(안)`)}"></label></div>
+  <div class="chkbox" id="plChk"></div>
+  <div id="plPreview" hidden></div>
+  <h3>사전 검토사항</h3>
+  <div class="chk" style="margin-bottom:10px"><label><input type="radio" name="ptype" data-c="type" value="신규"${C.type==='신규'?' checked':''}>신규사업</label><label><input type="radio" name="ptype" data-c="type" value="계속"${C.type==='계속'?' checked':''}>계속사업</label>
+    <label style="padding-right:4px">시작연도 <input data-c="since" value="${esc(C.since)}" style="width:5.5em;min-height:32px;padding:2px 8px" inputmode="numeric"></label>${ck('pledge','공약사업')}${ck('purpose','목적지정사업')}${ck('carry','명시이월')}${ck('promo','홍보예산 포함')}</div>
+  <label class="f">홍보방법 (홍보예산이 있을 때)<input class="w" data-c="promoHow" value="${esc(C.promoHow)}"></label>
+  <div class="mut" style="margin:6px 0">추진방법</div>
+  <div class="chk" style="margin-bottom:10px">${METHODS.map(m=>`<label><input type="checkbox" data-m="${m}"${C.method.includes(m)?' checked':''}>${m==='직접'?'직접(직영, 일반용역)':m}</label>`).join('')}<input data-c="methodEtc" value="${esc(C.methodEtc)}" placeholder="기타 내용" style="min-height:40px"></div>
+  <div class="pre">${PRE.map((l,i)=>`<label>${l}<input data-pre="${i}" value="${esc(C.pre[i])}"></label>`).join('')}</div>
+  <h3>Ⅰ 사업개요</h3>
+  <label class="f">가. 사업근거 (한 줄에 하나)<textarea data-f="basis">${esc(p.basis)}</textarea></label>
+  <label class="f">나. 사업목적 (한 줄에 하나)<textarea data-f="goals">${esc(p.goals)}</textarea></label>
+  <div>다. 사업예산: <b id="plBud"></b> <span class="mut">(Ⅲ 예산 계획에서 자동 계산)</span></div>
+  <h3>Ⅱ 사업내용</h3>
+  <div class="mut" style="margin-bottom:6px">“가.”, “1)”, “-”로 시작하면 양식 들여쓰기가 자동으로 맞춰져요.</div>
+  <textarea data-f="content" style="min-height:180px">${esc(p.content)}</textarea>
+  <h3>Ⅲ 예산 계획 <span class="r">단위: 천원</span></h3>
+  <div class="chk" style="margin-bottom:8px"><span class="mut" style="align-self:center">연결 카드 (${p.year-1} 회계연도)</span>${st.cards.filter(c=>fyOf(c)===p.year-1||p.cardIds.includes(c.id)).map(c=>`<label><input type="checkbox" data-card="${esc(c.id)}"${p.cardIds.includes(c.id)?' checked':''}>${esc(c.name)}</label>`).join('')||'<span class="mut">예산 현황에 올린 카드가 없어요.</span>'}</div>
+  <div class="scroll" id="plRows">${rowsHTML(p)}</div>
+  <div class="bar2"><button id="plAdd">＋ 행 추가</button><button id="plLoadB">연결 카드에서 ${p.year-1}년 예산 불러오기</button></div>
+  <div class="mut">금액 칸을 비워 두면 산출기초로 계산돼요. 직접 넣으면 산출기초와 맞는지 점검해요.</div>
+  <h3>Ⅳ ${p.year-1}년 추진실적</h3>
+  <textarea data-f="results" style="min-height:140px">${esc(p.results)}</textarea>
+  <h3>Ⅴ 기대 효과</h3>
+  <textarea data-f="effects">${esc(p.effects)}</textarea>`;
+  renderChecks(p)}
+
+function previewHTML(p){const sec=(n,t)=>`<div class="ph"><i>${n}</i>${esc(t)}</div>`;
+  const ind=s=>String(s||'').split('\n').map(x=>{const t=x.trim();return /^[가-하]\./.test(t)?' '+t:/^\d+\)/.test(t)?'   '+t:t?'     '+t:''}).join('\n');
+  const R=p.rows.map(r=>{const v=rowVals(r);return `<tr><td>${esc(r.name)}</td><td style="text-align:center">${esc(r.src)}</td><td>${esc(r.calcA)}</td><td style="text-align:right">${kk(v.A)}</td><td>${esc(r.calcB)}</td><td style="text-align:right">${kk(v.B)}</td><td style="text-align:right">${kk(v.A-v.B)}</td><td>${esc(r.note)}</td></tr>`}).join('');
+  const tA=p.rows.reduce((a,r)=>a+rowVals(r).A,0),tB=p.rows.reduce((a,r)=>a+rowVals(r).B,0);
+  return `<div class="prev"><h4>${esc(titleOf(p))}</h4>${sec('Ⅰ','사업개요')}<p>${esc(' 가. 사업근거\n'+lines(p.basis).map(x=>'     - '+x).join('\n')+'\n 나. 사업목적\n'+lines(p.goals).map(x=>'     - '+x).join('\n')+'\n 다. 사업예산: '+budgetLine(p))}</p>
+  ${sec('Ⅱ','사업내용')}<p>${esc(ind(p.content))}</p>${sec('Ⅲ','예산 계획')}<div style="text-align:right;font-size:13px">(단위: 천원)</div><div class="scroll"><table><thead><tr><th rowspan="2">사업명</th><th rowspan="2">재원</th><th colspan="2">${p.year}년</th><th colspan="2">${p.year-1}년</th><th rowspan="2">증감<br>(A-B)</th><th rowspan="2">비고</th></tr><tr><th>산출기초</th><th>예산(A)</th><th>산출기초</th><th>예산(B)</th></tr></thead><tbody>${R}<tr><td colspan="3" style="text-align:center;font-weight:700">합 계</td><td style="text-align:right;font-weight:700">${kk(tA)}</td><td></td><td style="text-align:right;font-weight:700">${kk(tB)}</td><td style="text-align:right;font-weight:700">${kk(tA-tB)}</td><td></td></tr></tbody></table></div>
+  ${sec('Ⅳ',(p.year-1)+'년 추진실적')}<p>${esc(ind(p.results))}</p>${sec('Ⅴ','기대 효과')}<p>${esc(ind(p.effects))}</p></div>`}
+
+function leafToRow(c,l){const lab=strip(l.label);const name=(l.level>=3&&l.path.length?strip(l.path[l.path.length-1])+'('+lab+')':lab).replace(/\[(특교|국고)\]/g,'').trim();
+  const src=/특교|특별교부/.test(ctx(l))?'특교':/국고/.test(ctx(l))?'국고':'자체';
+  let b=(l.basis.split('\n').map(x=>x.trim()).filter(x=>x&&!/^\[(변경|전용)/.test(x)).pop()||'').replace(/\[[^\]]+\]/g,'').replace(/=\s*$/,'').trim();
+  b=b.replace(/(\d[\d,]*)\s*원/g,(m,n)=>{const v=num(n);return v%1000===0?(v/1000).toLocaleString('ko-KR')+'천원':m});
+  return {name,src,calcA:b,amtA:'',calcB:b,amtB:String(l.bud/1000),note:/\[(변경|전용)/.test(l.basis)?'변경사용 반영':''}}
+
+async function saveFile(name,blob){
+  if(window.top===window.self){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return 'saved'}
+  const dl=await (window.claude?.use?.('downloads')??null);if(!dl)throw {code:'unavailable'};
+  try{await dl.save({filename:name,data:blob});return 'saved'}
+  catch(e){if(e&&e.code==='rejected_extension'&&/\.hwpx$/.test(name)){await dl.save({filename:name+'.zip',data:blob});return 'zip'}throw e}}
+
+async function exportHwpx(p){
+  if(typeof JSZip==='undefined')return say('파일 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');
+  const bin=Uint8Array.from(atob(TPL_B64),c=>c.charCodeAt(0));const zip=await JSZip.loadAsync(bin);
+  const sec=await zip.file('Contents/section0.xml').async('string');
+  const P={year:p.year,title:titleOf(p),budgetLine:budgetLine(p),check:p.check,basis:lines(p.basis),goals:lines(p.goals),content:p.content,results:p.results,effects:p.effects,
+    rows:p.rows.map(r=>{const v=rowVals(r);return {name:r.name,src:r.src||'자체',calcA:r.calcA,amtA:v.A,calcB:r.calcB,amtB:v.B,note:r.note}})};
+  zip.file('Contents/section0.xml',HG.build(sec,P));zip.file('Preview/PrvText.txt',titleOf(p));
+  zip.file('mimetype','application/hwp+zip',{compression:'STORE'});
+  const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/hwp+zip'});
+  const fn=('사업계획서_'+p.name+'_'+p.year).replace(/[^\p{L}\p{N} ._-]/gu,'')+'.hwpx';
+  try{const r=await saveFile(fn,blob);say(r==='zip'?`이 화면에서는 hwpx를 바로 저장할 수 없어 ${fn}.zip으로 저장했어요. 파일 이름 끝의 .zip을 지우면 한글에서 열려요.`:`${fn} 저장을 요청했어요.`)}
+  catch(e){say(e&&e.code==='declined'?'저장을 취소했어요.':'이 화면에서는 파일 저장이 막혀 있어요. 내려받은 프로그램 파일(html)로 열면 저장돼요.')}}
+
+function showView(v){const pl=v==='plans';$('#vStatus').hidden=pl;$('#vPlans').hidden=!pl;$('#topStatus').hidden=pl;$('#fyLbl').hidden=pl;$('#scopeSeg').hidden=pl;$('#upLbl').hidden=pl;
+  $('#tStatus').setAttribute('aria-pressed',!pl);$('#tPlans').setAttribute('aria-pressed',pl);$('#title').textContent=pl?'본예산 사업계획서':'과 예산 한눈에';
+  $('#sub').textContent=pl?'예산요구 사업계획서를 쓰고, 점검하고, 한글 파일로 저장해요':$('#sub').textContent;if(pl){renderPlanList();renderEd()}else renderTop()}
+function routeHash(){showView(location.hash==='#plans'?'plans':'status')}
+
+function initPlans(){
+
+  st.plan=st.plans[0]?.id||null;
+  $('#tStatus').onclick=()=>{location.hash='status'};$('#tPlans').onclick=()=>{location.hash='plans'};
+  window.addEventListener('hashchange',routeHash);routeHash();
+  $('#plList').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(b){st.plan=b.dataset.pl;renderPlanList();renderEd()}});
+  $('#plNew').onclick=()=>{const p=newPlan();st.plans.push(p);st.plan=p.id;save();renderPlanList();renderEd();$('#plEd input[data-f=name]').focus()};
+  $('#plFromCards').onclick=()=>{const cs=vis();if(!cs.length)return say('예산 현황 화면에서 예산현액 엑셀을 먼저 올려 주세요.');
+    const c=st.cards.find(x=>x.id===st.sel)||cs[0];const p=newPlan({year:fyOf(c)+1,name:c.name,cardIds:[c.id],rows:leaves(latest(c).groups).map(l=>leafToRow(c,l))});
+    st.plans.push(p);st.plan=p.id;save();renderPlanList();renderEd();say(`‘${c.name}’ 카드의 항목 ${p.rows.length}개를 불러왔어요. ${p.year-1}년 예산(B)은 예산현액 기준이에요.`)};
+  const ed=$('#plEd');
+  const cur=()=>st.plans.find(x=>x.id===st.plan);
+  ed.addEventListener('input',e=>{const p=cur();if(!p)return;const t=e.target;
+    if(t.dataset.f){p[t.dataset.f]=t.dataset.f==='year'?(parseInt(t.value)||p.year):t.value;if(t.dataset.f!=='year')$('#plTitle').textContent=titleOf(p)}
+    else if(t.dataset.c){p.check[t.dataset.c]=t.type==='checkbox'?t.checked:t.value}
+    else if(t.dataset.m){const M=new Set(p.check.method);t.checked?M.add(t.dataset.m):M.delete(t.dataset.m);p.check.method=[...M]}
+    else if(t.dataset.pre){p.check.pre[+t.dataset.pre]=t.value}
+    else if(t.dataset.card){p.cardIds=t.checked?[...p.cardIds,t.dataset.card]:p.cardIds.filter(x=>x!==t.dataset.card)}
+    else if(t.dataset.k){const tr=t.closest('tr');const r=p.rows[+tr.dataset.ri];r[t.dataset.k]=t.value;const v=rowVals(r);tr.querySelector('[data-d]').textContent=kk(v.A-v.B);
+      const tA=p.rows.reduce((a,r)=>a+rowVals(r).A,0),tB=p.rows.reduce((a,r)=>a+rowVals(r).B,0);$('#tA').textContent=kk(tA);$('#tB').textContent=kk(tB);$('#tD').textContent=kk(tA-tB);
+      if(t.dataset.k==='calcA')tr.querySelector('[data-k=amtA]').placeholder=kk(calc(r.calcA)??0);if(t.dataset.k==='calcB')tr.querySelector('[data-k=amtB]').placeholder=kk(calc(r.calcB)??0);
+      tr.classList.toggle('bad',checks({...p,rows:[r],content:'',results:'',basis:'x',cardIds:[]}).some(x=>x.lv==='w'))}
+    delete p.demo;save();renderChecks(p);renderPlanList();if(!$('#plPreview').hidden)$('#plPreview').innerHTML=previewHTML(p)});
+  ed.addEventListener('change',e=>{if(e.target.dataset.f==='year'||e.target.dataset.c==='type')renderEd()});
+  ed.addEventListener('click',async e=>{const p=cur();if(!p)return;const id=e.target.id;
+    if(e.target.dataset.del!=null){p.rows.splice(+e.target.dataset.del,1);save();$('#plRows').innerHTML=rowsHTML(p);renderChecks(p);renderPlanList()}
+    if(id==='plAdd'){p.rows.push({name:'',src:'자체',calcA:'',amtA:'',calcB:'',amtB:'',note:''});save();$('#plRows').innerHTML=rowsHTML(p);$('#plRows tbody tr:last-child input').focus();renderChecks(p)}
+    if(id==='plLoadB'){const cs=st.cards.filter(c=>p.cardIds.includes(c.id));if(!cs.length)return say('위의 ‘연결 카드’에서 카드를 먼저 고르세요.');
+      const nr=cs.flatMap(c=>leaves(latest(c).groups).map(l=>leafToRow(c,l)));let upd=0,add=0;
+      nr.forEach(n=>{const ex=p.rows.find(r=>r.name===n.name&&(r.src||'자체')===n.src);if(ex){ex.calcB=n.calcB;ex.amtB=n.amtB;upd++}else{p.rows.push(n);add++}});
+      save();$('#plRows').innerHTML=rowsHTML(p);renderChecks(p);renderPlanList();say(`${p.year-1}년 예산을 예산현액에서 불러왔어요. 바뀐 행 ${upd}개, 새 행 ${add}개.`)}
+    if(id==='plPrev'){const b=$('#plPreview');b.hidden=!b.hidden;if(!b.hidden){b.innerHTML=previewHTML(p);b.scrollIntoView({behavior:'smooth',block:'start'})}}
+    if(id==='plHwpx'){const w=checks(p).filter(x=>x.lv==='w').length;if(w)say(`점검에서 확인할 곳 ${w}건이 있어요. 그대로 저장할게요.`);await exportHwpx(p)}
+    if(id==='plNext'){const n=newPlan(JSON.parse(JSON.stringify({...p,id:undefined,demo:undefined})));n.id='p'+Date.now().toString(36);n.year=p.year+1;n.title='';
+      n.results=p.content;n.rows=p.rows.map(r=>{const v=rowVals(r);return {...r,calcB:r.calcA,amtB:String(v.A),amtA:''}});
+      st.plans.push(n);st.plan=n.id;save();renderPlanList();renderEd();say(`${n.year}년 계획서를 만들었어요. 예산(B)과 추진실적 초안을 ${p.year}년 계획에서 옮겨 왔어요.`)}
+    if(id==='plDel'){if(e.target.dataset.arm&&Date.now()-e.target.dataset.arm<3000){st.plans=st.plans.filter(x=>x!==p);st.plan=st.plans[0]?.id||null;save();renderPlanList();renderEd()}
+      else{e.target.dataset.arm=Date.now();e.target.textContent='한 번 더 누르면 삭제'}}
+  });
+}
+
+if(!load()){}
+else st.sel=st.cards[0]?.id||null;
+all();initPlans();
+}
+</script>
+</body>
+</html>
