@@ -201,7 +201,7 @@ button{cursor:pointer;font-weight:600}button:focus-visible,select:focus-visible,
 .chk{display:flex;flex-wrap:wrap;gap:8px}.chk label{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:40px;font-size:15px;color:var(--ink)}
 .chk input{min-height:0;width:18px;height:18px}
 .pre{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 16px}.pre label{font-size:13px;color:var(--mut);display:grid;gap:3px}
-.rows{min-width:980px}.rows td{padding:6px 4px;vertical-align:middle}.rows input,.rows select{width:100%;min-height:40px;padding:6px 8px;font-size:15px}
+.rows{min-width:1100px}.sumk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin:14px 0 6px}.sumk div{padding:12px 12px 10px 0}.sumk b{display:block;font-size:clamp(20px,2.6vw,30px);font-variant-numeric:tabular-nums;white-space:nowrap}.sumk span{font-size:13px;color:var(--mut)}.sumt{margin:22px 0 6px}.sumt td,.sumt th{padding:8px 10px}.sumt tfoot td{font-weight:700;border-top:2px solid var(--ink)}.sumt tr[data-open]{cursor:pointer}.sumt tr[data-open]:hover td{background:var(--soft)}.up2{color:var(--coral)}.dn2{color:var(--ok)}@media(max-width:700px){.sumk{grid-template-columns:1fr 1fr}}.rows td{padding:6px 4px;vertical-align:middle}.rows input,.rows select{width:100%;min-height:40px;padding:6px 8px;font-size:15px}
 .rows td.c{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:15px;padding-right:10px}
 .rows tr.bad td{background:light-dark(#fff4f1,#2a1814)}.rows tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .rows .x{min-height:36px;padding:2px 10px;border:0;background:none;color:var(--mut);font-size:20px}
@@ -220,6 +220,7 @@ button{cursor:pointer;font-weight:600}button:focus-visible,select:focus-visible,
   <aside class="plist" aria-label="사업계획서 목록">
     <div class="row-h" style="margin:0"><h2>사업계획서</h2></div>
     <div id="plList"></div>
+    <button id="plSum" class="it" style="text-align:left"><b>본예산 총괄</b><span class="mut">팀별·재원별·편성목별 합계</span></button>
     <button id="plNew" class="btn-p">＋ 새 사업계획서</button>
     <button id="plFromCards">예산현액 카드로 만들기</button>
     <div class="mut">카드로 만들면 전년도 산출기초와 예산이 자동으로 채워져요.</div>
@@ -579,7 +580,7 @@ const PRE=['①중기재정계획반영','②재정투자심사','③공유재�
 const METHODS=['직접','재배정','민간위탁','공공대행','보조금','학교회계전출금','기타'];
 const SRCS=['자체','특교','국고','비법정','기타'];
 const curY=new Date().getFullYear();
-function newPlan(o={}){return Object.assign({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),year:curY+1,name:'새 사업',title:'',cardIds:[],
+function newPlan(o={}){return Object.assign({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),year:curY+1,name:'새 사업',team:'',title:'',cardIds:[],
   check:{type:'계속',since:'',pledge:false,purpose:false,promo:false,promoHow:'',carry:false,method:['직접'],methodEtc:'',pre:PRE.map(()=>'비대상')},
   basis:'',goals:'',content:'',results:'',effects:'',rows:[]},o)}
 const titleOf=p=>p.title||`${p.year}년도 ${p.name} 계획(안)`;
@@ -614,6 +615,8 @@ function checks(p){
       if(c&&cv==null&&(a===''||a==null))add('w',`${n}: ${w==='A'?p.year:p.year-1}년 산출기초를 계산할 수 없어 금액을 직접 넣어야 해요.`)});
     if(!r.name)add('w',`${i+1}번째 행에 사업명이 없어요.`)});
   if(!p.rows.length)add('w','Ⅲ 예산 계획에 행이 없어요.');
+  {const nc=p.rows.filter(r=>!r.code).length;if(nc&&p.rows.length)add('i',`통계목이 비어 있는 행이 ${nc}개예요. 총괄의 편성목별 합계에서 ‘미지정’으로 모여요.`);
+   p.rows.forEach(r=>{if(r.code&&!/^\d{7}$/.test(r.code))add('i',`${r.name||'행'}: 통계목 ‘${r.code}’는 7자리 숫자가 아니에요.`)})}
   const yr=new RegExp('(\\d{4})년\\s*(\\d{1,2})월\\s*~\\s*(?:(\\d{4})년\\s*)?(\\d{1,2})월','g');let m;
   const body=p.content+'\n'+p.results;
   while((m=yr.exec(body))){const s1=+m[1]*12+ +m[2],e1=(+(m[3]||m[1]))*12+ +m[4];if(e1<s1)add('w',`기간이 거꾸로예요: “${m[0]}”`)}
@@ -626,7 +629,7 @@ function checks(p){
   if(!lines(p.basis).length)add('i','사업근거가 비어 있어요.');
   return W}
 
-function renderPlanList(){
+function renderPlanList(){$('#plSum').setAttribute('aria-current',st.plan==='__sum');
   $('#plList').innerHTML=st.plans.length?st.plans.slice().sort((a,b)=>b.year-a.year).map(p=>{const t=p.rows.reduce((a,r)=>a+rowVals(r).A,0);const w=checks(p).filter(x=>x.lv==='w').length;
     return `<button class="it" data-pl="${esc(p.id)}" aria-current="${st.plan===p.id}"><b>${esc(p.name)}</b><span>${p.year}년 · ${esc(kk(t))}천원${w?` · <span style="color:var(--coral)">확인 ${w}건</span>`:''}</span></button>`}).join(''):'<div class="mut">아직 사업계획서가 없어요.</div>'}
 
@@ -634,14 +637,15 @@ function rowsHTML(p){
   const tr=(r,i)=>{const v=rowVals(r);const bad=checks({...p,rows:[r],content:'',results:'',basis:'x',cardIds:[]}).some(x=>x.lv==='w');
     return `<tr data-ri="${i}"${bad?' class="bad"':''}><td><input data-k="name" value="${esc(r.name)}" aria-label="사업명"></td>
     <td><select data-k="src" aria-label="재원">${SRCS.map(s=>`<option${s===(r.src||'자체')?' selected':''}>${s}</option>`).join('')}</select></td>
+    <td><input data-k="code" list="codeList" value="${esc(r.code||'')}" placeholder="3300501" inputmode="numeric" aria-label="통계목" title="${esc(codeDict().stat[r.code]||r.codeName||'')}"></td>
     <td><input data-k="calcA" value="${esc(r.calcA)}" placeholder="48,000천원×1회" aria-label="${p.year}년 산출기초"></td>
     <td><input data-k="amtA" value="${esc(r.amtA)}" placeholder="${esc(kk(calc(r.calcA)??0))}" inputmode="decimal" aria-label="${p.year}년 예산"></td>
     <td><input data-k="calcB" value="${esc(r.calcB)}" aria-label="${p.year-1}년 산출기초"></td>
     <td><input data-k="amtB" value="${esc(r.amtB)}" placeholder="${esc(kk(calc(r.calcB)??0))}" inputmode="decimal" aria-label="${p.year-1}년 예산"></td>
     <td class="c" data-d>${kk(v.A-v.B)}</td><td><input data-k="note" value="${esc(r.note)}" aria-label="비고"></td><td><button class="x" data-del="${i}" aria-label="행 삭제">×</button></td></tr>`};
   const tA=p.rows.reduce((a,r)=>a+rowVals(r).A,0),tB=p.rows.reduce((a,r)=>a+rowVals(r).B,0);
-  return `<table class="rows"><thead><tr><th style="width:17%">사업명</th><th style="width:8%">재원</th><th style="width:17%">${p.year}년 산출기초</th><th style="width:9%">예산(A)</th><th style="width:17%">${p.year-1}년 산출기초</th><th style="width:9%">예산(B)</th><th class="num" style="width:8%">증감</th><th>비고</th><th></th></tr></thead>
-  <tbody>${p.rows.map(tr).join('')}</tbody><tfoot><tr><td colspan="3">합계 (천원)</td><td class="c" id="tA">${kk(tA)}</td><td></td><td class="c" id="tB">${kk(tB)}</td><td class="c" id="tD">${kk(tA-tB)}</td><td colspan="2"></td></tr></tfoot></table>`}
+  return `<table class="rows"><thead><tr><th style="width:17%">사업명</th><th style="width:7%">재원</th><th style="width:9%">통계목</th><th style="width:15%">${p.year}년 산출기초</th><th style="width:9%">예산(A)</th><th style="width:17%">${p.year-1}년 산출기초</th><th style="width:9%">예산(B)</th><th class="num" style="width:8%">증감</th><th>비고</th><th></th></tr></thead>
+  <tbody>${p.rows.map(tr).join('')}</tbody><tfoot><tr><td colspan="4">합계 (천원)</td><td class="c" id="tA">${kk(tA)}</td><td></td><td class="c" id="tB">${kk(tB)}</td><td class="c" id="tD">${kk(tA-tB)}</td><td colspan="2"></td></tr></tfoot></table>`}
 
 function renderChecks(p){const A=checks(p);const W=A.filter(w=>w.lv==='w'||w.lv==='i'),S=A.filter(w=>w.lv==='s'),T=A.filter(w=>w.lv==='t');
   $('#plChk').innerHTML=`<h4>자동 점검</h4>`+(W.length?W.map(w=>`<div class="${w.lv==='w'?'warn':'note'}">${esc(w.t)}</div>`).join(''):'<div class="ok">산출기초, 금액, 합계, 기간에서 맞지 않는 곳이 없어요.</div>')+
@@ -650,14 +654,40 @@ function renderChecks(p){const A=checks(p);const W=A.filter(w=>w.lv==='w'||w.lv=
   `<div class="mut" style="font-size:13px;margin-top:6px">문장 규칙: hangeul-gosu(MIT) 계획서 점검 규칙. 고칠지 말지는 작성자가 판단하세요.</div></details>`;
   $('#plBud').textContent=budgetLine(p)}
 
+function codeDict(){const mok={},stat={};st.cards.forEach(c=>{const g=latest(c).groups;g.forEach(x=>{if(x.mok)mok[x.mok]=x.label});leaves(g).forEach(l=>{if(l.code)stat[l.code]=l.codeName})});
+  st.plans.forEach(p=>p.rows.forEach(r=>{if(r.code&&r.codeName&&!stat[r.code])stat[r.code]=r.codeName}));return {mok,stat}}
+function sumData(y){const P=st.plans.filter(p=>p.year===y);const D=codeDict();const G={team:new Map(),src:new Map(),mok:new Map(),plan:[]};
+  const put=(m,k,a,b,extra)=>{if(!m.has(k))m.set(k,{k,A:0,B:0,n:new Set(),...extra});const o=m.get(k);o.A+=a;o.B+=b;return o};
+  P.forEach(p=>{let tA=0,tB=0;p.rows.forEach(r=>{const v=rowVals(r);tA+=v.A;tB+=v.B;put(G.src,r.src||'자체',v.A,v.B).n.add(p.id);
+      const mk=r.code?r.code.slice(0,3):'';put(G.mok,mk?`[${mk}] ${D.mok[mk]||''}`.trim():'(통계목 미지정)',v.A,v.B).n.add(p.id)});
+    put(G.team,(p.team||'').trim()||'(팀 미입력)',tA,tB).n.add(p.id);G.plan.push({k:p.name,id:p.id,team:p.team||'',A:tA,B:tB,w:checks(p).filter(x=>x.lv==='w').length})});
+  const arr=m=>[...m.values()].sort((a,b)=>b.A-a.A);return {P,team:arr(G.team),src:arr(G.src),mok:arr(G.mok).sort((a,b)=>a.k.localeCompare(b.k)),plan:G.plan.sort((a,b)=>b.A-a.A)}}
+const dPct=(a,b)=>b?((a-b)/b*100).toFixed(1)+'%':(a?'신규':'-');
+const dCls=d=>d>0?'up2':d<0?'dn2':'';
+function sumTable(title,rows,label,opts={}){const tA=rows.reduce((a,r)=>a+r.A,0),tB=rows.reduce((a,r)=>a+r.B,0);
+  return `<h3 class="sumt">${esc(title)}</h3><div class="scroll"><table class="sumt stack"><thead><tr><th>${esc(label)}</th>${opts.team?'<th>팀</th>':''}${opts.open?'':'<th class="num">사업 수</th>'}<th class="num">요구액(A)</th><th class="num">전년(B)</th><th class="num">증감</th><th class="num">증감률</th>${opts.w?'<th>점검</th>':''}</tr></thead><tbody>`+
+  rows.map(r=>`<tr${opts.open?` data-open="${esc(r.id)}"`:''}><td><b>${esc(r.k)}</b></td>${opts.team?`<td>${esc(r.team)}</td>`:''}${opts.open?'':`<td class="num">${r.n?r.n.size:1}</td>`}<td class="num">${kk(r.A)}</td><td class="num">${kk(r.B)}</td><td class="num ${dCls(r.A-r.B)}">${kk(r.A-r.B)}</td><td class="num ${dCls(r.A-r.B)}">${dPct(r.A,r.B)}</td>${opts.w?`<td>${r.w?`<span class="tag w">확인 ${r.w}건</span>`:'<span class="ok" style="font-size:14px">통과</span>'}</td>`:''}</tr>`).join('')+
+  `</tbody><tfoot><tr><td>합계</td>${opts.team?'<td></td>':''}${opts.open?'':'<td></td>'}<td class="num">${kk(tA)}</td><td class="num">${kk(tB)}</td><td class="num">${kk(tA-tB)}</td><td class="num">${dPct(tA,tB)}</td>${opts.w?'<td></td>':''}</tr></tfoot></table></div>`}
+function renderSummary(){const ys=[...new Set([...st.plans.map(p=>p.year),curY+1])].sort((a,b)=>b-a);if(!st.sumYear||!ys.includes(st.sumYear))st.sumYear=ys[0];const y=st.sumYear;
+  const S=sumData(y);const tA=S.plan.reduce((a,r)=>a+r.A,0),tB=S.plan.reduce((a,r)=>a+r.B,0),w=S.plan.reduce((a,r)=>a+r.w,0);
+  $('#plEd').innerHTML=`<div class="row-h" style="margin-bottom:0"><div><div class="mut">사업계획서를 모아 계산한 요구액이에요 (단위: 천원)</div><h2>${y}년 본예산 총괄</h2></div>
+   <div class="acts"><label class="f" style="display:flex;gap:8px;align-items:center;margin:0">연도<select id="sumY">${ys.map(v=>`<option${v===y?' selected':''}>${v}</option>`).join('')}</select></label><button id="sumCopy">표 복사</button><button id="sumXl" class="btn-p">엑셀 저장</button></div></div>
+  ${S.P.length?`<div class="sumk"><div><span>요구액(A)</span><b>${kk(tA)}</b></div><div><span>전년(B)</span><b>${kk(tB)}</b></div><div><span>증감</span><b class="${dCls(tA-tB)}">${(tA-tB>0?'+':'')+kk(tA-tB)}</b></div><div><span>사업 ${S.P.length}개 · 점검</span><b>${w?`<span class="up2">확인 ${w}건</span>`:'<span class="ok">통과</span>'}</b></div></div>
+  <div class="mut">증감률은 전년(B) 대비예요. 늘어난 곳은 코랄, 줄어든 곳은 녹색이에요.</div>
+  <div id="sumTables">${sumTable('팀별',S.team,'팀')}${sumTable('재원별',S.src,'재원')}${sumTable('편성목별',S.mok,'편성목')}${sumTable('사업별',S.plan,'사업',{team:true,w:true,open:true})}</div>
+  <div class="mut" style="margin-top:8px">사업별 행을 누르면 그 사업계획서가 열려요. 편성목은 예산표 각 행의 통계목 앞 세 자리로 묶어요.</div>`
+  :`<div class="empty" style="margin-top:16px">${y}년 사업계획서가 없어요. 왼쪽에서 새로 만들거나 연도를 바꿔 보세요.</div>`}`}
+function sumBook(){const S=sumData(st.sumYear);const wb=XLSX.utils.book_new();const sh=(rows,label,team)=>{const a=[[label,...(team?['팀']:[]),'사업 수','요구액(A)','전년(B)','증감','증감률']];rows.forEach(r=>a.push([r.k,...(team?[r.team]:[]),r.n?r.n.size:1,r.A,r.B,r.A-r.B,dPct(r.A,r.B)]));return XLSX.utils.aoa_to_sheet(a)};
+  XLSX.utils.book_append_sheet(wb,sh(S.team,'팀'),'팀별');XLSX.utils.book_append_sheet(wb,sh(S.src,'재원'),'재원별');XLSX.utils.book_append_sheet(wb,sh(S.mok,'편성목'),'편성목별');XLSX.utils.book_append_sheet(wb,sh(S.plan,'사업',true),'사업별');return wb}
 function renderEd(){
   const p=st.plans.find(x=>x.id===st.plan);const ed=$('#plEd');
+  if(st.plan==='__sum'){renderSummary();return}
   if(!p){ed.innerHTML='<div class="empty">왼쪽에서 사업계획서를 고르거나 새로 만드세요.</div>';return}
   const C=p.check;const ck=(f,l)=>`<label><input type="checkbox" data-c="${f}"${C[f]?' checked':''}>${l}</label>`;
   ed.innerHTML=`
   <div class="row-h" style="margin-bottom:6px"><div><div class="mut">${p.year}년 본예산 사업계획서</div><h2 id="plTitle">${esc(titleOf(p))}</h2></div>
     <div class="acts"><button class="btn-p" id="plHwpx">한글(hwpx)로 저장</button><button id="plPrev">미리보기</button><button id="plNext">${p.year+1}년으로 복사</button><button id="plDel">삭제</button></div></div>
-  <div class="grid2"><label class="f">사업 이름<input class="w" data-f="name" value="${esc(p.name)}"></label><label class="f">연도<input class="w" data-f="year" inputmode="numeric" value="${p.year}"></label><label class="f" style="grid-column:1/-1">문서 제목 (비우면 자동)<input class="w" data-f="title" value="${esc(p.title)}" placeholder="${esc(`${p.year}년도 ${p.name} 계획(안)`)}"></label></div>
+  <datalist id="codeList">${Object.entries(codeDict().stat).map(([c,n])=>`<option value="${esc(c)}" label="${esc(n)}">`).join('')}</datalist><div class="grid2"><label class="f">사업 이름<input class="w" data-f="name" value="${esc(p.name)}"></label><label class="f">팀<input class="w" data-f="team" value="${esc(p.team||'')}" placeholder="예: 학교체육팀"></label><label class="f">연도<input class="w" data-f="year" inputmode="numeric" value="${p.year}"></label><label class="f" style="grid-column:1/-1">문서 제목 (비우면 자동)<input class="w" data-f="title" value="${esc(p.title)}" placeholder="${esc(`${p.year}년도 ${p.name} 계획(안)`)}"></label></div>
   <div class="chkbox" id="plChk"></div>
   <div id="plPreview" hidden></div>
   <h3>사전 검토사항</h3>
@@ -697,7 +727,7 @@ function leafToRow(c,l){const lab=strip(l.label);const name=(l.level>=3&&l.path.
   const src=/특교|특별교부/.test(ctx(l))?'특교':/국고/.test(ctx(l))?'국고':'자체';
   let b=(l.basis.split('\n').map(x=>x.trim()).filter(x=>x&&!/^\[(변경|전용)/.test(x)).pop()||'').replace(/\[[^\]]+\]/g,'').replace(/=\s*$/,'').trim();
   b=b.replace(/(\d[\d,]*)\s*원/g,(m,n)=>{const v=num(n);return v%1000===0?(v/1000).toLocaleString('ko-KR')+'천원':m});
-  return {name,src,calcA:b,amtA:'',calcB:b,amtB:String(l.bud/1000),note:/\[(변경|전용)/.test(l.basis)?'변경사용 반영':''}}
+  return {name,src,code:l.code,codeName:l.codeName,calcA:b,amtA:'',calcB:b,amtB:String(l.bud/1000),note:/\[(변경|전용)/.test(l.basis)?'변경사용 반영':''}}
 
 async function saveFile(name,blob){
   if(window.top===window.self){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return 'saved'}
@@ -729,9 +759,16 @@ function initPlans(){
   $('#tStatus').onclick=()=>{location.hash='status'};$('#tPlans').onclick=()=>{location.hash='plans'};
   window.addEventListener('hashchange',routeHash);routeHash();
   $('#plList').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(b){st.plan=b.dataset.pl;renderPlanList();renderEd()}});
+  $('#plSum').onclick=()=>{st.plan='__sum';renderPlanList();renderEd()};
+  $('#plEd').addEventListener('change',e=>{if(e.target.id==='sumY'){st.sumYear=parseInt(e.target.value);renderSummary()}});
+  $('#plEd').addEventListener('click',async e=>{if(st.plan!=='__sum')return;const tr=e.target.closest('tr[data-open]');if(tr){st.plan=tr.dataset.open;renderPlanList();renderEd();return}
+    if(e.target.id==='sumCopy'){const t=[...document.querySelectorAll('#sumTables table')].map((tb,i)=>document.querySelectorAll('#sumTables h3')[i].textContent+'\n'+[...tb.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()).join('\t')).join('\n')).join('\n\n');
+      try{await navigator.clipboard.writeText(t);say('총괄표를 복사했어요. 엑셀이나 한글에 붙여넣으세요.')}catch(err){say('복사가 막혀 있어요. 표를 드래그해서 복사하세요.')}}
+    if(e.target.id==='sumXl'){if(typeof XLSX==='undefined')return say('엑셀 도구를 불러오지 못했어요.');const out=XLSX.write(sumBook(),{bookType:'xlsx',type:'array'});
+      try{await saveFile(`${st.sumYear}년_본예산_총괄.xlsx`,new Blob([out]));say('총괄표 엑셀 저장을 요청했어요.')}catch(err){say(err&&err.code==='declined'?'저장을 취소했어요.':'이 화면에서는 파일 저장이 막혀 있어요. 표 복사를 쓰세요.')}}});
   $('#plNew').onclick=()=>{const p=newPlan();st.plans.push(p);st.plan=p.id;save();renderPlanList();renderEd();$('#plEd input[data-f=name]').focus()};
   $('#plFromCards').onclick=()=>{const cs=vis();if(!cs.length)return say('예산 현황 화면에서 예산현액 엑셀을 먼저 올려 주세요.');
-    const c=st.cards.find(x=>x.id===st.sel)||cs[0];const p=newPlan({year:fyOf(c)+1,name:c.name,cardIds:[c.id],rows:leaves(latest(c).groups).map(l=>leafToRow(c,l))});
+    const c=st.cards.find(x=>x.id===st.sel)||cs[0];const p=newPlan({year:fyOf(c)+1,name:c.name,team:c.team||'',cardIds:[c.id],rows:leaves(latest(c).groups).map(l=>leafToRow(c,l))});
     st.plans.push(p);st.plan=p.id;save();renderPlanList();renderEd();say(`‘${c.name}’ 카드의 항목 ${p.rows.length}개를 불러왔어요. ${p.year-1}년 예산(B)은 예산현액 기준이에요.`)};
   const ed=$('#plEd');
   const cur=()=>st.plans.find(x=>x.id===st.plan);
