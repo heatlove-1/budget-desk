@@ -285,13 +285,13 @@ const finger=t=>new Set(leaves(t.groups).map(l=>l.code+'|'+strip(l.label)));
 /* ---------- 상태 ---------- */
 let st={fy:new Date().getFullYear(),plans:[],plan:null,cards:[],sel:null,mine:false,from:'',to:'',docSel:[]};
 function save(){try{localStorage.setItem(KEY,JSON.stringify({cards:st.cards,docSel:st.docSel,plans:st.plans,fy:st.fy}))}catch(e){}}
-function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.plans)st.plans=v.plans;if(v&&v.fy)st.fy=v.fy;if(v&&v.cards&&v.cards.length){st.cards=v.cards;st.docSel=v.docSel||[];return true}}catch(e){}return false}
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.plans)st.plans=v.plans;if(v&&v.cards&&v.cards.length){st.cards=v.cards;st.docSel=v.docSel||[];return true}}catch(e){}return false}
 const latest=c=>c.snaps[c.snaps.length-1];
 const prev=c=>c.snaps.length>1?c.snaps[c.snaps.length-2]:null;
 const fyOf=c=>c.fy||parseInt(String(c.snaps?.[0]?.at||'').slice(0,4))||new Date().getFullYear();
 const fyCards=()=>st.cards.filter(c=>fyOf(c)===st.fy);
 const vis=()=>fyCards().filter(c=>!st.mine||c.mine);
-function renderFy(){const ys=new Set([new Date().getFullYear(),new Date().getFullYear()-1,st.fy,...st.cards.map(fyOf)]);
+function renderFy(){const ys=new Set([new Date().getFullYear()+1,new Date().getFullYear(),new Date().getFullYear()-1,st.fy,...st.cards.map(fyOf)]);
   $('#fy').innerHTML=[...ys].sort((a,b)=>b-a).map(y=>`<option value="${y}"${y===st.fy?' selected':''} style="color:#000">${y}</option>`).join('')}
 
 function addParsed(p,file){
