@@ -190,6 +190,12 @@ button{cursor:pointer;font-weight:600}button:focus-visible,select:focus-visible,
     <li>모든 자료는 이 브라우저에만 저장되고 다른 곳으로 보내지지 않아요.</li>
   </ul></details>
   <p class="mut" id="demoNote"></p>
+  <div id="dataSec" style="margin-top:18px;border-top:1px solid var(--line);padding-top:18px">
+    <h3 style="margin-bottom:6px">자료 관리</h3>
+    <div class="mut" style="margin-bottom:10px">지우기 전에 백업을 저장해 두면 언제든 되돌릴 수 있어요. 지우는 버튼은 두 번 눌러야 실행돼요.</div>
+    <div class="acts"><button id="bkSave">백업 저장 (.json)</button><label style="display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;font-weight:600;cursor:pointer">백업 불러오기<input id="bkLoad" type="file" accept=".json" hidden></label>
+      <button id="rsYear" data-arm="">이 회계연도 카드만 지우기</button><button id="rsAll" data-arm="" style="color:var(--coral);border-color:var(--coral)">모든 자료 지우기</button></div>
+  </div>
 </div></section>
 
 </div>
@@ -409,25 +415,36 @@ function renderSelects(){
   $('#jFrom').innerHTML=opt(st.from);$('#jTo').innerHTML=opt(st.to);
 }
 const ctx=l=>l.path.join(' ')+' '+l.label;
+const MOKG={'1':'인건비','2':'물건비','3':'경상이전','4':'자본지출','5':'융자·상환','6':'전출금 등','7':'예비비'};
+function cardForm(cards){const fl=[['policy','정책사업'],['unit','단위사업'],['detail','세부사업']];
+  const known=k=>[...new Set(st.cards.map(c=>(c[k]||'').trim()).filter(Boolean))];
+  return `<div class="jcf">${fl.map(([k])=>`<datalist id="jl-${k}">${known(k).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('')}`+
+   cards.map(c=>`<fieldset style="border:1px solid var(--line);border-radius:10px;padding:8px 12px 10px;margin:8px 0"><legend style="font-weight:700;font-size:15px;padding:0 4px">${esc(c.name)}</legend>
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px">${fl.map(([k,l])=>`<label style="display:grid;gap:2px;font-size:13px;color:var(--mut)">${l}<input data-jc="${esc(c.id)}" data-k="${k}" list="jl-${k}" value="${esc(c[k]||'')}" style="width:100%"></label>`).join('')}</div></fieldset>`).join('')+
+   `<div class="mut" style="font-size:13px">에듀파인 사업관리카드 화면의 이름 그대로 적으세요. 칸을 벗어나면 바로 다시 판단해요.</div></div>`}
 function judge(){
   const L=allLeaves();const a=L.find(x=>x.key===st.from),b=L.find(x=>x.key===st.to);const v=$('#verdict');
   if(!a||!b){v.innerHTML='<div class="mut">옮길 곳과 받을 곳을 고르면, 지침에 따라 어떤 절차가 필요한지 알려 드려요.</div>';return}
   if(a.key===b.key){v.innerHTML='<div class="mut">같은 항목이에요. 다른 항목을 골라 주세요.</div>';return}
   const ma=a.leaf.mok,mb=b.leaf.mok,ga=ma[0],gb=mb[0],ca=a.card,cb=b.card;
   const same=(x,y)=>x&&y&&x.trim()===y.trim();
-  let type='',who='',flow='',notes=[],warns=[];
+  let type='',who='',flow='',notes=[],warns=[],partial='';
   const sameDetail=ca===cb||(same(ca.detail,cb.detail)&&(!ca.unit||!cb.unit||same(ca.unit,cb.unit)));
   const sameUnit=sameDetail||same(ca.unit,cb.unit);
+  const FL={jy:'변경사용 요구(사업부서) → 예산부서 협의 → 실·국장 결정 → 예산·회계부서 통보',jn:'전용 요구(사업부서) → 예산부서 협조·심사 → 교육감 결정 → 지방의회 분기별 제출',iy:'이용 요구(사업부서) → 예산부서 검토 → 지방의회 의결 → 교육감 확정'};
+  const gName=g=>`${g}00번대 ${MOKG[g]||''}`.trim();
   if(sameDetail||sameUnit){
-    if(ga===gb){type='변경사용';who='실·국장 결정';flow='변경사용 요구(사업부서) → 예산부서 협의 → 실·국장 결정 → 예산·회계부서 통보'}
-    else{type='전용';who='교육감 결정';flow='전용 요구(사업부서) → 예산부서 협조·심사 → 교육감 결정 → 지방의회 분기별 제출';notes.push(`목그룹이 달라요(${ma} → ${mb}). 같은 단위사업 안이라도 목그룹이 바뀌면 전용이에요.`)}
+    if(ga===gb){type='변경사용';who='실·국장 결정';flow=FL.jy}
+    else{type='전용';who='교육감 결정';flow=FL.jn;notes.push(`목그룹이 달라요(${ma} ${gName(ga)} → ${mb} ${gName(gb)}). 같은 단위사업 안이라도 목그룹이 바뀌면 전용이에요.`)}
     if(ca!==cb&&same(ca.detail,cb.detail)&&(!ca.unit||!cb.unit))notes.push('세부사업 이름이 같아서 같은 세부사업으로 봤어요. 단위사업까지 입력하면 더 정확해요.');
     if(ca!==cb&&!sameDetail)notes.push('같은 단위사업 안 다른 세부사업 간 이동이에요.');
-  }else if(ca.policy&&cb.policy&&!same(ca.policy,cb.policy)){type='이용';who='지방의회 의결';flow='이용 요구(사업부서) → 예산부서 검토 → 지방의회 의결 → 교육감 확정';warns.push('정책사업 간 이동은 집행부 재량이 아니에요. 예산총칙에 미리 승인된 경우가 아니면 의회 의결이 필요해요.')}
-  else if(ca.unit&&cb.unit&&(!ca.policy||!cb.policy||same(ca.policy,cb.policy))){type='전용';who='교육감 결정';flow='전용 요구(사업부서) → 예산부서 협조·심사 → 교육감 결정 → 지방의회 분기별 제출';if(!ca.policy||!cb.policy)notes.push('정책사업이 비어 있어 같은 정책사업으로 가정했어요.')}
-  else{v.innerHTML=`<div class="mut">판단하려면 정보가 더 필요해요.</div><div class="note">두 카드(<b>${esc(ca.name)}</b>, <b>${esc(cb.name)}</b>)의 <b>정책사업·단위사업·세부사업</b>을 카드 상세에서 입력해 주세요.</div>`;return}
+  }else if(ca.policy&&cb.policy&&!same(ca.policy,cb.policy)){type='이용';who='지방의회 의결';flow=FL.iy;warns.push('정책사업 간 이동은 집행부 재량이 아니에요. 예산총칙에 미리 승인된 경우가 아니면 의회 의결이 필요해요.')}
+  else if(ca.unit&&cb.unit&&(!ca.policy||!cb.policy||same(ca.policy,cb.policy))){type='전용';who='교육감 결정';flow=FL.jn;if(!ca.policy||!cb.policy)notes.push('정책사업이 비어 있어 같은 정책사업으로 가정했어요. 정책사업이 다르면 이용(의회 의결)이에요.')}
+  else{ // 정보 부족: 지금 알 수 있는 범위
+    partial=ga!==gb?`<div class="big" style="font-size:26px">전용 이상</div><div class="note">목그룹이 달라요(${esc(ma)} ${esc(gName(ga))} → ${esc(mb)} ${esc(gName(gb))}). 그래서 변경사용은 안 되고, <b>같은 정책사업 안이면 전용(교육감 결정)</b>, <b>다른 정책사업이면 이용(지방의회 의결)</b>이에요.</div>`
+      :`<div class="big" style="font-size:26px">변경사용 · 전용 · 이용 중 하나</div><div class="note">목그룹은 같아요(${esc(gName(ga))}). <b>같은 단위사업 안이면 변경사용(실·국장)</b>, 같은 정책사업 안 다른 단위사업이면 전용(교육감), 다른 정책사업이면 이용(의회)이에요.</div>`}
   if(ga==='1'&&ma!==mb)warns.push('인건비는 다른 목으로 전용할 수 없어요.');
-  if(ma==='420'&&(ma!==mb||(type==='전용')))warns.push('시설비 및 부대비(420)는 다른 목이나 다른 단위사업의 세부사업으로 전용할 수 없어요. 같은 세부사업 안 세목 간 변경사용만 가능해요.');
+  if(ma==='420'&&(ma!==mb||type==='전용'||partial))warns.push('시설비 및 부대비(420)는 다른 목이나 다른 단위사업의 세부사업으로 전용할 수 없어요. 같은 세부사업 안 세목 간 변경사용만 가능해요.');
   if(ma==='510'&&ma!==mb)warns.push('상환금(510)은 다른 목으로 전용할 수 없어요(원금과 이자 간은 가능).');
   if(/업무추진비/.test(b.leaf.codeName+b.leaf.label))warns.push('업무추진비에 충당하려고 다른 목에서 옮겨 올 수 없어요.');
   if(/변경사용|전용/.test(a.leaf.basis))warns.push('보내는 항목에 이미 변경사용·전용 기록이 있어요. 전용·변경한 예산은 다시 전용하거나 변경사용할 수 없어요.');
@@ -435,12 +452,14 @@ function judge(){
   const fa=/\[특교\]|특별교부|국고/.test(ctx(a.leaf)),fb=/\[특교\]|특별교부|국고/.test(ctx(b.leaf));
   if(fa||fb)warns.push(`${fa?'보내는':'받는'} 항목이 특별교부금·국고 같은 지정 재원이에요. 교부 목적 밖으로는 쓸 수 없으니 재원 조건부터 확인하세요.`);
   const amt=num($('#jAmt').value);if(amt>0&&amt>a.leaf.rem)warns.push(`옮길 금액(${won(amt)}원)이 보내는 항목의 잔액(${won(a.leaf.rem)}원)보다 커요.`);
-  v.innerHTML=`<div class="mut">${esc(strip(a.leaf.label))} → ${esc(strip(b.leaf.label))}</div><div class="big">${type}</div>
-  <dl><dt>승인</dt><dd>${who}</dd><dt>절차</dt><dd>${flow}</dd><dt>보내는 잔액</dt><dd class="num" style="text-align:left">${won(a.leaf.rem)}원</dd></dl>
-  ${warns.map(w=>`<div class="warn">${esc(w)}</div>`).join('')}${notes.map(n=>`<div class="note">${esc(n)}</div>`).join('')}
+  const head=`<div class="mut">${esc(ca.name)} · ${esc(strip(a.leaf.label))} → ${esc(cb.name)} · ${esc(strip(b.leaf.label))}</div>`;
+  const W=warns.map(w=>`<div class="warn">${esc(w)}</div>`).join('')+notes.map(n=>`<div class="note">${esc(n)}</div>`).join('');
+  if(partial){v.innerHTML=head+partial+W+`<h4 style="margin:16px 0 4px;font-size:16px">정확히 판단하려면 두 카드의 사업 구분을 적어 주세요</h4>`+cardForm([ca,cb]);return}
+  v.innerHTML=head+`<div class="big">${type}</div>
+  <dl><dt>승인</dt><dd>${who}</dd><dt>절차</dt><dd>${flow}</dd><dt>보내는 잔액</dt><dd class="num" style="text-align:left">${won(a.leaf.rem)}원</dd></dl>${W}
+  ${ca!==cb?`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;min-height:36px">두 카드의 사업 구분 보기·고치기</summary>${cardForm([ca,cb])}</details>`:''}
   <div class="mut" style="margin-top:10px">목그룹은 편성목 첫 자리로 추정했어요. 최종 판단은 예산부서와 확인하세요.</div>`;
 }
-
 /* ---------- 문서 ---------- */
 function docRows(){
   const out=[];fyCards().filter(c=>st.docSel.includes(c.id)).forEach(c=>{const s=latest(c);
@@ -486,6 +505,14 @@ $('#cards').addEventListener('click',e=>{const s=e.target.closest('[data-star]')
 $('#meta').addEventListener('change',e=>{if(e.target.dataset.k==='fy'){const c=st.cards.find(x=>x.id===st.sel);const y=parseInt(e.target.value);if(c&&y>2000&&y<2100&&y!==fyOf(c)){c.fy=y;save();say(`‘${c.name}’ 카드를 ${y} 회계연도로 옮겼어요.`);st.sel=null;st.from=st.to='';all()}}});
 $('#meta').addEventListener('input',e=>{const c=st.cards.find(x=>x.id===st.sel);if(!c||!e.target.dataset.k||e.target.dataset.k==='fy')return;c[e.target.dataset.k]=e.target.value;save();renderTop();renderCards();renderGroups();renderSelects();judge();renderDoc();$('#dTitle').textContent=c.name});
 $('#tree').addEventListener('click',e=>{const b=e.target.closest('.pick');if(!b)return;if(b.dataset.from)st.from=b.dataset.from;if(b.dataset.to)st.to=b.dataset.to;renderSelects();judge();say(b.dataset.from?'보내는 항목을 골랐어요. 받을 항목의 ‘여기로’를 누르세요.':'받는 항목을 골랐어요. 아래 판단 결과를 확인하세요.');if(st.from&&st.to)$('#judgeSec').scrollIntoView({behavior:'smooth'})});
+const arm=(btn,label,fn)=>{if(btn.dataset.arm&&Date.now()-btn.dataset.arm<4000){btn.dataset.arm='';btn.textContent=label;fn()}else{btn.dataset.arm=Date.now();btn.textContent='한 번 더 누르면 지워져요';setTimeout(()=>{btn.dataset.arm='';btn.textContent=label},4000)}};
+$('#rsYear').onclick=e=>arm(e.target,'이 회계연도 카드만 지우기',()=>{const n=fyCards().length;const ids=new Set(fyCards().map(c=>c.id));st.cards=st.cards.filter(c=>!ids.has(c.id));st.docSel=st.docSel.filter(x=>!ids.has(x));st.plans.forEach(p=>p.cardIds=p.cardIds.filter(x=>!ids.has(x)));st.sel=null;st.item=st.item2='';st.from=st.to='';save();all();say(`${st.fy} 회계연도 카드 ${n}개를 지웠어요. 사업계획서는 그대로예요.`)});
+$('#rsAll').onclick=e=>arm(e.target,'모든 자료 지우기',()=>{st.cards=[];st.plans=[];st.docSel=[];st.sel=null;st.item=st.item2='';st.from=st.to='';st.plan=null;try{localStorage.removeItem(KEY)}catch(err){}all();say('카드와 사업계획서를 모두 지웠어요. 처음 상태예요.')});
+$('#bkSave').onclick=async()=>{const data=JSON.stringify({app:'budget-desk',v:1,at:today(),cards:st.cards,plans:st.plans,docSel:st.docSel});
+  const fn=`budget-desk_백업_${today().slice(0,10)}.json`;try{const r=typeof saveFile==='function'?await saveFile(fn,new Blob([data],{type:'application/json'})):null;say('백업 저장을 요청했어요. 파일을 안전한 곳에 보관하세요.')}catch(err){say(err&&err.code==='declined'?'저장을 취소했어요.':'이 화면에서는 파일 저장이 막혀 있어요. 내려받은 프로그램(html)이나 GitHub 주소에서 저장하세요.')}};
+$('#bkLoad').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const v=JSON.parse(await f.text());if(v.app!=='budget-desk'||!Array.isArray(v.cards))throw 0;
+  st.cards=v.cards;st.plans=v.plans||[];st.docSel=v.docSel||[];st.sel=null;st.item=st.item2='';st.from=st.to='';st.plan=st.plans[0]?.id||null;save();all();say(`백업(${v.at||'날짜 없음'})을 불러왔어요. 카드 ${st.cards.length}개, 사업계획서 ${st.plans.length}개.`)}catch(err){say('Budget Desk 백업 파일이 아니에요.')}});
+$('#verdict').addEventListener('change',e=>{const t=e.target;if(!t.dataset.jc)return;const c=st.cards.find(x=>x.id===t.dataset.jc);if(!c)return;c[t.dataset.k]=t.value.trim();save();renderCards();renderGroups();renderDetail();judge();say(`‘${c.name}’ 카드의 ${t.closest("label").firstChild.textContent}을 저장했어요.`)});
 $('#jFrom').onchange=e=>{st.from=e.target.value;judge()};$('#jTo').onchange=e=>{st.to=e.target.value;judge()};
 $('#jAmt').addEventListener('input',e=>{const n=num(e.target.value);e.target.value=n?won(n):'';judge()});
 $('#dSnaps').onclick=()=>{$('#snapBox').hidden=!$('#snapBox').hidden};
