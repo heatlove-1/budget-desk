@@ -21,5 +21,7 @@ Settings → Pages → Branch: `main` / `(root)` → Save
 
 ## 참고
 
+- 사업계획서 문장 점검 규칙과 hwpx 처리 방식(줄 배치 정보 제거, 표 높이 다시 계산, 날짜 줄바꿈 방지)은 [hangeul-gosu](https://github.com/yoorrard/hangeul-gosu)(MIT License, © 2026 유영재)를 참고했습니다.
+
 - 엑셀 읽기(SheetJS)와 hwpx 만들기(JSZip)는 cdnjs.cloudflare.com에서 불러옵니다.
 - 목그룹은 편성목 첫 자리로 추정합니다. 최종 판단은 예산부서와 확인하세요.

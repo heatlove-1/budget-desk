@@ -437,7 +437,8 @@ $('#xlDoc').onclick=()=>{const t=$('#docT');if(!t||typeof XLSX==='undefined')ret
 
 /* HWPX 사업계획서 생성기: section0.xml 문자열을 받아 plan 내용으로 바꾼 문자열을 돌려줌 */
 const HG=(()=>{
-const xe=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const glue=s=>String(s??'').replace(/(\d\.) (?=\d{1,2}\.(?:[\s(~)]|$|\d))/g,'$1\u00a0');
+const xe=s=>glue(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 // 최상위 요소 분리 (<hp:p ...>...</hp:p>)
 function topParas(sec){
   const start=sec.indexOf('<hp:p ');const end=sec.lastIndexOf('</hs:sec>');
@@ -536,7 +537,9 @@ function build(sec,P){
   const body=rows.map((x,i)=>setRow(mapCells(dataTr,(r,c,tc)=>setTc(tc,[x.name,x.src,x.calcA,k(x.amtA),x.calcB,k(x.amtB),k(x.amtA-x.amtB),x.note][c]??'')),2+i));
   const tA=rows.reduce((a,x)=>a+x.amtA,0),tB=rows.reduce((a,x)=>a+x.amtB,0);
   const sumTr=setRow(mapCells(trs[trs.length-1],(r,c,tc)=>c===3?setTc(tc,k(tA)):c===5?setTc(tc,k(tB)):c===6?setTc(tc,k(tA-tB)):null),2+rows.length);
-  const newTbl=tblHead.replace(/rowCnt="\d+"/,`rowCnt="${3+rows.length}"`)+yr(trs[0])+trs[1]+body.join('')+sumTr;
+  const allTr=[yr(trs[0]),trs[1],...body,sumTr];const H=allTr.reduce((a,tr)=>a+Math.max(0,...[...tr.matchAll(/<hp:cellSz [^>]*height="(\d+)"/g)].map(m=>+m[1])),0);
+  let th=tblHead.replace(/rowCnt="\d+"/,`rowCnt="${3+rows.length}"`);th=th.replace(/(<hp:sz [^>]*height=")(\d+)(")/,(m,a,h,c)=>a+Math.max(+h,H)+c);
+  const newTbl=th+allTr.join('');
   const tblOut=noLs(tblP.slice(0,ts)+newTbl+tblP.slice(te));
   const out=[...p.slice(0,7),...lines(secI),noLs(paras[18]),...lines(secII),noLs(paras[29]),noLs(paras[30]),tblOut,hdIV,...lines(secIV),noLs(paras[40]),...lines(secV)];
   return head+out.join('')+tail;
@@ -592,8 +595,20 @@ function budgetLine(p){const by={};let t=0;p.rows.forEach(r=>{const a=rowVals(r)
 const kk=n=>Number(Math.round(n*1000)/1000).toLocaleString('ko-KR',{maximumFractionDigits:3});
 const lines=s=>String(s||'').split('\n').map(x=>x.trim().replace(/^[-·]\s*/,'')).filter(Boolean);
 
+const STYLE={"b": [["결(을|이|의) (다른|같은|맞|살)", "AI 말투 낱말 '결'", "방향, 성격, 방식 등 뜻에 맞는 낱말"], ["여정|발걸음|한 걸음|첫걸음|디딤돌|나침반|밑그림|씨앗|날개|꽃피|스며들|녹여|맞닿|살아 숨|숨결|울림|물결", "문학적 비유", "사실을 직접 서술"], ["촘촘|든든|단단한|매끄럽|오롯이|비로소|한층 더|보다 더|더욱더", "AI 말투 꾸밈말", "꾸밈말을 빼거나 구체적 수치·내용으로"], ["되어지|되어진|보여지|보여진|쓰여지|불리워|잊혀지", "이중 피동", "'된다', '보인다'"], ["에 있어서|에 있어 |함에 있어", "번역투(일본어 직역)", "'~에서', '~할 때'"], ["을 필요로 (하|한)|를 필요로 (하|한)", "번역투", "'~이 필요하다'"], ["하는 것이 가능|할 수 있는 가능성", "번역투·중복", "'~할 수 있다'"], ["시사하는 바가 크|주목할 만하|살펴보았|라고 할 수 있(다|음)|라고 볼 수 있(다|음)", "상투적 종결", "결론을 직접 서술"], ["기대된다|기대됩니다|전망된다", "계획서 말뭉치에서 쓰지 않는 종결(51편 0회)", "'~한다', '~할 수 있다', 개조식 '향상', '확산'"], ["—|–", "줄표는 공문서에 쓰지 않음(AI 말투 표지)", "쉼표, 쌍점, 괄호, ※, 문장 나누기"], ["[\\u{1F300}-\\u{1FAFF}\\u2600-\\u2604\\u2607-\\u26FF\\u2700-\\u274C\\u274E-\\u2750\\u2752-\\u27BF]", "이모지·그림 문자", "삭제"], ["!|…|\\.\\.\\.", "느낌표·말줄임표", "삭제"], ["[가-힣] :", "쌍점은 앞말에 붙여 씀(행정업무운영 편람)", "'항목: 내용'"], ["\\d{4}\\.\\d{1,2}\\.\\d{1,2}|\\d{4}\\.\\d{1,2}\\.(?!\\d| )", "날짜는 '2026. 12. 6.'처럼 마침표 뒤를 띄움", "'2026. 12. 6.'"], ["(?<![가-힣])(?:단순히|단순한) [^.]{0,30}(?:이|가) 아니라", "AI 말투 대조 구문('단순한 A가 아니라 B')", "하려는 말만 직접 서술"]], "w": [["자리 잡|자리잡", "풀어쓴 표현(말뭉치 1회)", "정착"], ["쌓임|쌓이(고|며|도록|게)", "풀어쓴 표현", "축적"], ["다듬(고|어|는|음)", "풀어쓴 표현(말뭉치 5회, '보완' 217회)", "보완, 수정·보완"], ["끊기지|끊길|끊어지", "풀어쓴 표현(말뭉치 0회)", "연속성 확보, 단절 방지"], ["이어지게|이어 가(게|도록)", "풀어쓴 표현", "연속성 유지, 지속"], ["겹치거나|비는 일|생기고|생길 수", "풀어쓴 표현", "중복, 공백, 발생"], ["나아지|좋아지", "풀어쓴 표현", "향상, 개선"], ["커질 수|커지고|늘어나(고|며)|줄어들|줄고 ", "풀어쓴 표현", "증가, 감소, 경감"], ["드러날|드러나는", "풀어쓴 표현", "노출, 나타나는"], ["맡기지 않|하지 않게 해야|되지 않게 해야", "풀어쓴 표현", "제외, 예방, 방지"], ["다시 정(함|한다|하고)|미리 정(해|하여|함)", "풀어쓴 표현", "재조정, 사전 설정"], ["꺼리|꺼린|꺼림", "입말", "기피(출처의 표현이 '꺼림'이면 그대로 둔다)"], ["(을|를) 만든다\\.|(을|를) 갖추어|(을|를) 기르고|(을|를) 돕는다\\.", "풀어쓴 서술어(과제 이름의 서술어와 맞추는지 확인)", "조성한다, 확보하여, 높이고(신장하고), 지원한다"], ["에 답한다|에 답하|를 묻는다", "의인화", "반영한다, 검증한다"], ["하자는 |해 보자는 ", "입말", "~할 필요가 있다는"], ["(을|를) 통해", "번역투로 지적되는 표현(공문서에서는 쓰지만 한 문단에 두 번 이상은 피함)", "'~으로', '~하여'"], ["에 대한|에 대해", "남용하기 쉬운 번역투", "'~의', '~을'로 줄일 수 있는지 확인"], ["로 인해|으로 인해|에 의해|에 의하여|로부터", "번역투", "'~로', '~ 때문에', 능동문"], ["(을|를) 가지고 있|(을|를) 갖고 있|(을|를) 가진다", "번역투(have)", "'~이 있다'"], ["에 기반(하여|한|해)|에 기초(하여|한|해)", "번역투", "'~을 바탕으로'"], ["것이다\\.|것으로 보인다|것으로 판단된다|것으로 사료", "형식 명사 종결", "'~한다', '~하였다'"], ["다양한|적극적(인|으로)|체계적(인|으로)|효과적(인|으로)|지속적(인|으로)|실질적(인|으로)|유기적(인|으로)|종합적(인|으로)", "뜻이 빈 꾸밈말(많으면 AI 티)", "빼거나 구체적 내용으로"], ["이를 통해|이를 바탕으로|이를 위해|이에 따라", "문장 첫머리 상투(많으면 단조로움)", "앞 문장과 합치거나 생략"], ["뿐만 아니라|뿐 아니라|는 물론", "대구 구문", "나열로 충분한지 확인"], ["및", "한 문장에 세 번 이상이면 읽기 어려움", "쉼표, 가운뎃점, 문장 나누기"], ["(을|를) 넘어 ", "AI 말투 대조 구문('A를 넘어 B')일 수 있음. 수량을 넘는다는 뜻이면 그대로", "하려는 말만 직접 서술('A뿐 아니라 B')"], ["한눈에 (보기|보는|보이는)|숫자로 보는|돌아보기$|들여다보기|톺아보기|더 알아보기|속으로$", "제목·표어의 광고 문구 투", "내용을 그대로 이름 붙인다(주요 실적, 운영 결과, 행사 안내 등)"], ["초대합니다|함께해요|놀러 오세요|만나 보세요|놓치지 마세요|지금 바로", "홍보 문구 투", "무엇을 언제 어디서 하는지 적는다(…을 엽니다, …을 안내합니다)"], ["특별한|소중한|따뜻한|설레는|놀라운|풍성한|알찬|뜻깊은|다채로운|생생한", "꾸미는 말(뜻을 보태지 않는 형용사)", "빼거나 무엇이 어떤지 사실로 적는다"], ["[가-힣]+(고|하고), [가-힣]+(고|하고), [가-힣]+(는|하는) ", "세 마디를 늘어놓는 표어 투(A하고, B하고, C하는)", "문서 이름이나 한 문장으로 적는다"], ["자랍니다|피어납니다|자라나는|꽃핍니다|물듭니다|이어집니다\\.$", "문학적 비유(제목·소제목)", "사실을 직접 서술"], ["단순히 .{1,20}(이|가) 아니라|단순한 .{1,12}(을|를) 넘어|그 이상의", "AI 말투(부정 뒤 반전 강조)", "말하려는 내용만 긍정문으로 적는다"], ["핵심은|중요한 것은|주목할 점은|눈여겨볼", "AI 말투(예고하는 머리말)", "예고 없이 내용을 바로 적는다"]], "end": ["(함|임|음|됨|있음|없음|필요|예정|가능|확보|구축|향상|확산|강화|운영|실시|제공|지원|연계|반영|정착|축적|경감|유지|공유|개선|마련|조성)$", "(다\\.)$"], "max": 120};
+const NOISY=/통해|에 대한|^및$|다양한|로 인해|이를 통해|것이다/;
+function styleChecks(p,add){
+  const F=[['사업근거',p.basis],['사업목적',p.goals],['사업내용',p.content],['추진실적',p.results],['기대효과',p.effects],['예산표 사업명',p.rows.map(r=>r.name).join('\n')]];
+  STYLE.b.forEach(([pat,why,fix])=>{const re=new RegExp(pat,'gu');for(const [f,t] of F){const m=String(t||'').match(re);if(m){add('s',`${f}: “${m[0].trim()}” · ${why} → ${fix}`);break}}});
+  STYLE.w.forEach(([pat,why,fix])=>{if(pat==='및'){for(const [f,t] of F){const ln=String(t||'').split('\n').find(x=>(x.match(/및/g)||[]).length>=3);if(ln){add('t',`${f}: 한 줄에 ‘및’이 3번 이상 · ${why} → ${fix}`);break}}return}const re=new RegExp(pat,'gu');let n=0,ex='',where=new Set();for(const [f,t] of F){const m=String(t||'').match(re);if(m){n+=m.length;ex=ex||m[0].trim();where.add(f)}}
+    if(n&&(n>=3||!NOISY.test(pat)))add('t',`“${ex}” ${n}회 (${[...where].join(', ')}) · ${why}${fix?' → '+fix:''}`)});
+  const nr=new RegExp(STYLE.end[0]),vr=new RegExp(STYLE.end[1]);
+  for(const [f,t] of F.slice(1,5)){const L=String(t||'').split('\n').map(x=>x.trim().replace(/[.\s]+$/,m=>m.includes('.')?'.':'')).filter(x=>x&&!/^[가-하]\.\s*\S{0,12}$/.test(x));
+    const a=L.filter(x=>nr.test(x)).length,b=L.filter(x=>vr.test(x)).length;if(a&&b)add('t',`${f}: 끝맺음이 섞여 있어요(명사형 ${a}줄, ‘~다.’ ${b}줄). 개조식은 한 가지로 맞추세요.`);
+    L.forEach(x=>{if(x.length>STYLE.max)add('t',`${f}: ${x.length}자짜리 긴 줄이 있어요. 두 줄로 나누면 읽기 쉬워요. “${x.slice(0,20)}…”`)})}
+}
 function checks(p){
-  const W=[];const add=(lv,t)=>W.push({lv,t});
+  const W=[];const add=(lv,t)=>W.push({lv,t});styleChecks(p,add);
   p.rows.forEach((r,i)=>{const n=r.name||`${i+1}번째 행`;
     [['A',r.calcA,r.amtA],['B',r.calcB,r.amtB]].forEach(([w,c,a])=>{const cv=calc(c);if(a!==''&&a!=null&&cv!=null&&Math.abs(cv-num(a))>=0.5)add('w',`${n}: ${w==='A'?p.year:p.year-1}년 산출기초(${c}) 계산값은 ${kk(cv)}인데 예산이 ${kk(num(a))}이에요.`);
       if(c&&cv==null&&(a===''||a==null))add('w',`${n}: ${w==='A'?p.year:p.year-1}년 산출기초를 계산할 수 없어 금액을 직접 넣어야 해요.`)});
@@ -628,7 +643,11 @@ function rowsHTML(p){
   return `<table class="rows"><thead><tr><th style="width:17%">사업명</th><th style="width:8%">재원</th><th style="width:17%">${p.year}년 산출기초</th><th style="width:9%">예산(A)</th><th style="width:17%">${p.year-1}년 산출기초</th><th style="width:9%">예산(B)</th><th class="num" style="width:8%">증감</th><th>비고</th><th></th></tr></thead>
   <tbody>${p.rows.map(tr).join('')}</tbody><tfoot><tr><td colspan="3">합계 (천원)</td><td class="c" id="tA">${kk(tA)}</td><td></td><td class="c" id="tB">${kk(tB)}</td><td class="c" id="tD">${kk(tA-tB)}</td><td colspan="2"></td></tr></tfoot></table>`}
 
-function renderChecks(p){const W=checks(p);$('#plChk').innerHTML=`<h4>자동 점검</h4>`+(W.length?W.map(w=>`<div class="${w.lv==='w'?'warn':'note'}">${esc(w.t)}</div>`).join(''):'<div class="ok">산출기초, 금액, 합계, 기간에서 맞지 않는 곳이 없어요.</div>');
+function renderChecks(p){const A=checks(p);const W=A.filter(w=>w.lv==='w'||w.lv==='i'),S=A.filter(w=>w.lv==='s'),T=A.filter(w=>w.lv==='t');
+  $('#plChk').innerHTML=`<h4>자동 점검</h4>`+(W.length?W.map(w=>`<div class="${w.lv==='w'?'warn':'note'}">${esc(w.t)}</div>`).join(''):'<div class="ok">산출기초, 금액, 합계, 기간에서 맞지 않는 곳이 없어요.</div>')+
+  `<details style="margin-top:10px"${S.length?' open':''}><summary style="cursor:pointer;font-weight:600;min-height:36px">문장 점검: 고칠 것 ${S.length} · 살펴볼 것 ${T.length}</summary>`+
+  (S.length+T.length?S.map(w=>`<div class="warn">${esc(w.t)}</div>`).join('')+T.map(w=>`<div class="note">${esc(w.t)}</div>`).join(''):'<div class="ok">번역투, 상투 표현, 끝맺음, 날짜 표기에서 걸리는 곳이 없어요.</div>')+
+  `<div class="mut" style="font-size:13px;margin-top:6px">문장 규칙: hangeul-gosu(MIT) 계획서 점검 규칙. 고칠지 말지는 작성자가 판단하세요.</div></details>`;
   $('#plBud').textContent=budgetLine(p)}
 
 function renderEd(){
