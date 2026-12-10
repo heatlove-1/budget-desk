@@ -5,25 +5,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="author" content="SMARTVIBE EDU">
 <title>Budget Desk · 과 예산 관리</title>
-<meta name="claude:search" content="교육청 부서 예산관리 도구. 본예산 사업계획서를 작성·자동 점검하고 한글(hwpx) 파일로 저장한다. 에듀파인 예산현액 엑셀을 여러 개 올리면 단위과제카드별 예산현액·집행액·잔액·집행률을 트리로 정리하고, 예산을 다른 항목으로 옮길 때 변경사용·전용·이용 중 무엇인지 판단해 준다. 사업계획서용 예산 내역 표도 만들어 복사할 수 있다. 짙은 녹색 머리 띠와 흰 표로 된 업무용 대시보드.">
+<meta name="claude:search" content="교육청 부서 예산관리 도구. 본예산 사업계획서를 작성·자동 점검하고 한글(hwpx) 파일로 저장한다. 에듀파인 예산현액 엑셀을 여러 개 올리면 단위과제카드별 예산현액·집행액·잔액·집행률을 트리로 정리하고, 예산을 다른 항목으로 옮길 때 변경사용·전용·이용 중 무엇인지 판단해 준다. 사업계획서용 예산 내역 표도 만들어 복사할 수 있다. 남색 판에 예산현액 − 집행 = 잔액 셈식과 열두 달 눈금자가 놓이고, 그 아래로 흰 표가 이어지는 업무용 화면.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-/* VOICE: 차분한 업무 도구, 신문 그래픽 데스크처럼 숫자가 먼저
-   IDEA: 에듀파인 예산현액 장부를 한 장의 집행 현황판으로
-   PICTURE: 첫 화면의 큰 숫자 띠 + 카드별 집행 막대
-   COLOUR/TYPE: 짙은 녹색 #00463c 띠, 라임화이트, 경고는 코랄 / Pretendard
-   LAYOUT: 위 띠(요약·업로드) → 카드 목록 → 상세 트리 → 이동 판단기 → 문서 출력 */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1714);--ink:light-dark(#10201c,#e6efec);--mut:light-dark(#5b6b66,#9fb1ab);--line:light-dark(#dfe7e4,#25352f);--soft:light-dark(#f3f7f5,#14221d);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--ok:light-dark(#0a7a5c,#5fd3aa)}
+/* VOICE: 책상 위 장부처럼 차분하게, 셈이 먼저 보이는 업무 도구
+   IDEA: 예산현액에서 집행을 빼면 잔액. 그 셈을 열두 달 눈금자 위에 올려 본다
+   PICTURE: 남색 판 위의 큰 셈식과 눈금자(집행 막대와 오늘 표시)
+   COLOUR/TYPE: 사업계획서 양식의 남색 #2d2f93, 흰 종이, 먼저 쓸 돈은 호박색, 경고는 인주색 / Pretendard
+   LAYOUT: 따라다니는 도구 띠 → 제목 → 남색 셈 판 → 카드 → 통합 → 상세 → 이동 판단 → 문서 출력 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1020);--ink:light-dark(#15173a,#e9eaf6);--mut:light-dark(#5d6079,#a3a6c2);--line:light-dark(#dfe1ee,#2c3050);--soft:light-dark(#f4f5fb,#171a2f);
+  --p:light-dark(#2d2f93,#a5a8ff);--pbg:light-dark(#2d2f93,#3d40b8);--tint:light-dark(#e9eafc,#23264a);--slab:#2d2f93;--amb:#ffd58a;--ring:light-dark(#8f93ff,#a5a8ff);
+  --g:var(--pbg);--lime:var(--amb);--coral:light-dark(#d43d2a,#ff8a75);--ok:light-dark(#0a7a5c,#5fd3aa);--ln:light-dark(#3f42c2,#7f84f5)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{line-height:1.15;text-wrap:balance;margin:0}h2{font-size:24px}h3{font-size:18px}
+h1,h2,h3{line-height:1.15;text-wrap:balance;margin:0}h2{font-size:26px;font-weight:750;letter-spacing:-.01em}h3{font-size:18px}
+h2::before{content:"";display:inline-block;width:11px;height:11px;background:var(--p);border-radius:2px;margin-right:10px;translate:0 -2px}
 .band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+section.band,#dataSec{scroll-margin-top:72px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
 .mut{color:var(--mut);font-size:14px}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px}
-button{cursor:pointer;font-weight:600}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #7cc4ad;outline-offset:2px}
-.btn-p{background:var(--g);color:#fff;border-color:var(--g)}
+button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px}
+button{cursor:pointer;font-weight:600}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.btn-p{background:var(--pbg);color:#fff;border-color:var(--pbg)}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:600;text-align:left;white-space:nowrap}
+thead th{color:var(--ink);border-bottom:3px double var(--ink)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 </style>
@@ -32,55 +38,96 @@ button{cursor:pointer;font-weight:600}button:focus-visible,select:focus-visible,
 <body>
 
 <style>
-.top{background:var(--g);color:#fff}
-.top .mut{color:#b9d6cc}
-.hd{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
-.hd h1{font-size:clamp(30px,4.4vw,46px);font-weight:750}
-.acts{display:flex;flex-wrap:wrap;gap:8px}
-.top button{background:transparent;color:#fff;border-color:#4d8a7c}
-.top .btn-up{background:var(--lime);color:var(--g);border-color:var(--lime)}
-.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:28px;border-top:1px solid #2f6f62}
-.figs div{padding:16px 16px 4px 0;border-right:1px solid #2f6f62}.figs div:last-child{border:0}
-.figs b{display:block;font-size:clamp(22px,3.4vw,38px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.1}
-.figs span{font-size:14px;color:#b9d6cc}
-.meter{height:14px;background:#0e5d50;border-radius:7px;margin-top:22px;overflow:hidden;display:flex}
-.meter i{display:block;height:100%}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:14px;color:#cfe6dd}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.seg{display:inline-flex;border:1px solid #4d8a7c;border-radius:10px;overflow:hidden}
-.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--lime);color:var(--g)}
-.drop{margin-top:18px;border:1.5px dashed #4d8a7c;border-radius:12px;padding:12px 14px;font-size:14px;color:#cfe6dd}
-.drop.on{background:#0e5d50}
-@media(max-width:700px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.figs div:nth-child(2){border:0}}
+/* 따라다니는 도구 띠 */
+.tbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line);padding:8px max(5vw,16px)}
+.tbarw{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.brand{font-weight:800;font-size:18px;letter-spacing:-.01em;color:var(--p);white-space:nowrap}
+.tabs{display:flex;gap:2px}
+.tabs button{border:0;background:none;min-height:40px;padding:6px 12px;color:var(--mut);font-weight:650}
+.tabs button[aria-pressed=true]{color:var(--p);background:var(--tint)}
+#jump{flex:1 1 0;display:flex;gap:0;padding-left:12px;border-left:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+#jump button{flex:none;border:0;border-radius:0;background:none;min-height:38px;padding:4px 8px;font-size:14px;font-weight:500;color:var(--mut);white-space:nowrap}
+#jump button:hover{color:var(--ink)}#jump button[aria-current=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -2px 0 var(--p)}
+.tbarr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-left:auto}
+#fyLbl select{min-height:40px;font-weight:700;padding:6px 8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.seg button{border:0;border-radius:0;min-height:38px;padding:6px 12px;background:none}.seg button[aria-pressed=true]{background:var(--pbg);color:#fff}
+.upbtn{display:inline-flex;align-items:center;min-height:40px;padding:6px 16px;border-radius:8px;font-weight:700;cursor:pointer;background:var(--pbg);color:#fff;white-space:nowrap}
+.upbtn:hover{filter:brightness(1.15)}.upbtn:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+/* 제목과 남색 셈 판 */
+.lead{padding-top:clamp(20px,3vw,40px);padding-bottom:clamp(8px,1.6vw,20px)}
+.lead h1{font-size:clamp(28px,3.6vw,42px);font-weight:780;letter-spacing:-.02em;margin-top:2px}
+.slab{margin-top:22px;background:var(--slab);color:#fff;border-radius:22px;padding:clamp(20px,3.2vw,40px) clamp(18px,3.4vw,44px) clamp(18px,2.6vw,30px)}
+.eq{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px clamp(14px,2.6vw,40px)}
+.term span{display:block;font-size:14px;color:#c9cbf7}
+.term b{display:block;font-size:clamp(30px,5.2vw,60px);font-weight:800;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.op{font-style:normal;font-size:clamp(26px,4.4vw,50px);font-weight:300;line-height:1.12;color:#9da1f0}
+#remBtn{all:unset;cursor:pointer;display:block;border-radius:10px}#remBtn:focus-visible{outline:3px solid #fff;outline-offset:4px}
+#remBtn u{text-underline-offset:3px;color:#fff}
+.ruler{margin-top:clamp(22px,3vw,34px)}
+.rtop{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;font-size:15px;color:#c9cbf7}
+.rtop b{color:#fff;font-size:20px;font-variant-numeric:tabular-nums}
+#dday:empty{display:none}
+.track{position:relative;margin-top:28px}
+.meter{height:18px;background:rgba(255,255,255,.14);border-radius:5px;overflow:hidden;display:flex}
+.meter i{display:block;height:100%}.meter .m1{background:#fff}.meter .m2{background:#a9adf5}
+.today{position:absolute;top:-7px;bottom:-7px;width:2px;background:var(--amb);border-radius:1px}
+.today span{position:absolute;bottom:calc(100% + 2px);left:50%;translate:-50% 0;white-space:nowrap;font-size:13px;font-weight:700;color:var(--amb)}
+.today.r span{left:auto;right:-2px;translate:none}.today.l span{left:-2px;translate:none}
+.ticks{display:grid;grid-template-columns:repeat(12,1fr);margin-top:8px;border-right:1px solid rgba(255,255,255,.4)}
+.ticks span{border-left:1px solid rgba(255,255,255,.4);padding:4px 0 0 5px;height:22px;font-size:12px;line-height:1.5;color:#c9cbf7;font-variant-numeric:tabular-nums;overflow:hidden}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:13px;color:#c9cbf7}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.snotes{margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.22);display:grid;gap:6px;font-size:14px;color:#dfe0fb}
+#planNote:empty{display:none}
+#srcNote{color:var(--amb)}
+#srcNote button{min-height:30px;padding:2px 10px;font-size:13px;margin-left:6px;background:transparent;color:var(--amb);border-color:#a8894a}
+.drop{margin-top:14px;border:1.5px dashed var(--line);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--mut)}
+.drop.on{background:var(--tint);border-color:var(--p);color:var(--ink)}
+@media(max-width:1180px){#jump{order:9;flex:1 1 100%;padding:0;border:0;margin-top:-2px}}
+@media(max-width:700px){
+  .tbar{position:static}.tbarr{flex:1 1 100%;margin:0}#fyLbl{flex:1 1 auto}#fyLbl select{width:100%}
+  .eq{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-items:baseline}
+  .term{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.term:first-child{grid-column:2}
+  .term b{font-size:clamp(26px,8vw,36px)}.op{font-size:26px;line-height:1}
+  .term:last-child,.op:last-of-type{border-top:1px solid rgba(255,255,255,.45);padding-top:6px;margin-top:4px}
+  #remBtn{flex:1;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+}
 </style>
-<header class="top band"><div class="wrap">
-  <div class="hd">
-    <div>
-      <div style="font-weight:800;letter-spacing:.02em;color:var(--lime);font-size:15px;margin-bottom:2px">Budget Desk</div>
-      <div class="mut" id="sub">예산현액 엑셀을 올리면 단위과제카드별로 정리돼요</div>
-      <h1 id="title">과 예산 한눈에</h1>
-    </div>
-    <div class="acts">
-      <div class="seg" role="tablist" aria-label="화면"><button id="tStatus" aria-pressed="true">예산 현황</button><button id="tPlans" aria-pressed="false">사업계획서</button></div>
-      <div class="seg" role="group" aria-label="보기 범위" id="scopeSeg"><button id="fAll" aria-pressed="true">전체</button><button id="fMine" aria-pressed="false">★ 내 예산</button></div>
-      <label id="fyLbl" style="display:inline-flex;align-items:center;gap:6px;color:#cfe6dd;font-size:14px">회계연도<select id="fy" style="background:transparent;color:#fff;border-color:#4d8a7c;font-weight:700"></select></label>
-      <label id="upLbl" class="btn-up" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;font-weight:700;cursor:pointer;background:var(--lime);color:var(--g)">엑셀 올리기<input id="file" type="file" accept=".xlsx,.xls,.csv" multiple hidden></label>
-    </div>
+<header class="tbar"><div class="wrap tbarw">
+  <div class="brand">Budget Desk</div>
+  <div class="tabs" role="group" aria-label="화면"><button id="tStatus" aria-pressed="true">예산 현황</button><button id="tPlans" aria-pressed="false">사업계획서</button></div>
+  <nav id="jump" aria-label="바로 가기"><button data-jump="secCards">카드</button><button data-jump="secGroup">통합 보기</button><button data-jump="detailSec">상세</button><button data-jump="judgeSec">이동 판단</button><button data-jump="secDoc">예산 내역</button><button data-jump="dataSec">자료 관리</button></nav>
+  <div class="tbarr">
+    <label id="fyLbl"><select id="fy" aria-label="회계연도" title="회계연도"></select></label>
+    <div class="seg" role="group" aria-label="보기 범위" id="scopeSeg"><button id="fAll" aria-pressed="true">전체</button><button id="fMine" aria-pressed="false">★ 내 예산</button></div>
+    <label id="upLbl" class="upbtn" tabindex="0">엑셀 올리기<input id="file" type="file" accept=".xlsx,.xls,.csv" multiple hidden></label>
   </div>
-  <div id="topStatus"><div class="figs">
-    <div><span>예산현액</span><b id="kBud">–</b></div>
-    <div><span>집행(원인행위)</span><b id="kCom">–</b></div>
-    <div><button id="remBtn" aria-expanded="false" style="all:unset;cursor:pointer;display:block;border-radius:8px" title="눌러서 잔액 중심으로 보기"><span>잔액 <u id="remLbl" style="text-underline-offset:3px">잔액 중심으로 보기 ▾</u></span><b id="kRem">–</b></button></div>
-    <div><span>집행률</span><b id="kRate">–</b></div>
-  </div>
-  <div class="meter" id="meter" aria-hidden="true"></div>
-  <div class="legend"><span><i style="background:var(--lime)"></i>지출 완료</span><span><i style="background:#8fd0b8"></i>원인행위 후 미지출</span><span><i style="background:#0e5d50;outline:1px solid #4d8a7c"></i>잔액</span><span id="dday" style="margin-left:auto;color:var(--lime);font-weight:600"></span></div>
-  <div id="planNote" style="margin-top:6px;font-size:14px;color:#cfe6dd"></div>
-  <div id="srcNote" hidden></div>
-  <div class="drop" id="drop">에듀파인 › 예산현액 조회 화면에서 내려받은 엑셀을 여기에 끌어 놓아도 돼요. 같은 카드를 다시 올리면 새 기록으로 쌓여 지난번과 비교해요. 파일은 이 브라우저 안에서만 읽혀요.</div>
+</div></header>
+<div class="lead band"><div class="wrap">
+  <div class="mut" id="sub">예산현액 엑셀을 올리면 단위과제카드별로 정리돼요</div>
+  <h1 id="title">과 예산 한눈에</h1>
+  <div id="topStatus">
+    <div class="slab">
+      <div class="eq" role="group" aria-label="예산현액에서 집행을 빼면 잔액">
+        <div class="term"><span>예산현액</span><b id="kBud">–</b></div>
+        <i class="op" aria-hidden="true">−</i>
+        <div class="term"><span>집행(원인행위)</span><b id="kCom">–</b></div>
+        <i class="op" aria-hidden="true">=</i>
+        <div class="term"><button id="remBtn" aria-expanded="false" title="눌러서 잔액이 큰 카드부터 보기"><span>잔액 <u id="remLbl">큰 순서로 보기&nbsp;▾</u></span><b id="kRem">–</b></button></div>
+      </div>
+      <div class="ruler">
+        <div class="rtop"><span>집행률 <b id="kRate">–</b></span><span id="dday"></span></div>
+        <div class="track"><div class="meter" id="meter" aria-hidden="true"></div><div class="today" id="today" hidden><span id="todayLbl"></span></div></div>
+        <div class="ticks" aria-hidden="true"><span>1월</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
+        <div class="legend"><span><i style="background:#fff"></i>지출 완료</span><span><i style="background:#a9adf5"></i>원인행위 후 미지출</span><span><i style="background:rgba(255,255,255,.14);outline:1px solid rgba(255,255,255,.45)"></i>잔액</span></div>
+      </div>
+      <div class="snotes" id="snotes" hidden><div id="planNote"></div><div id="srcNote" hidden></div></div>
+    </div>
+    <div class="drop" id="drop">에듀파인 › 예산현액 조회 화면에서 내려받은 엑셀을 여기에 끌어 놓아도 돼요. 같은 카드를 다시 올리면 새 기록으로 쌓여 지난번과 비교해요. 파일은 이 브라우저 안에서만 읽혀요.</div>
   </div>
   <div id="msg" role="status"></div>
-</div></header>
+</div></div>
 <div id="vStatus">
 
 
@@ -98,7 +145,7 @@ tr.remsub>td{background:var(--soft);padding:4px 10px 16px}.remsub table td,.rems
 .cards.rm th:nth-child(5){color:var(--coral)}
 .empty{padding:28px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--mut)}
 </style>
-<section class="band"><div class="wrap">
+<section class="band" id="secCards"><div class="wrap">
   <div class="row-h"><h2>단위과제카드</h2><div class="acts" style="align-items:center"><span class="mut" id="cardsNote"></span><button id="cpSum">현황 요약 복사</button><button id="xlStatus">현황 엑셀 저장</button></div></div>
   <div class="srch"><input id="q" type="search" placeholder="카드, 사업항목, 통계목, 메모에서 찾기" aria-label="카드와 항목 검색"><span class="mut" id="qNote"></span></div>
   <div id="qRes" hidden></div>
@@ -124,7 +171,7 @@ tr.remsub>td{background:var(--soft);padding:4px 10px 16px}.remsub table td,.rems
 #grp tr.gr{cursor:pointer}#grp tr.gr:hover td{background:var(--soft)}#grp tr.mem td{font-size:14px;color:var(--mut);background:var(--soft)}#grp tr.mem td:first-child{padding-left:30px}
 #grp tfoot td{font-weight:700;border-top:2px solid var(--ink)}.car{display:inline-block;width:1.1em;color:var(--mut);transition:transform .15s}.gr[aria-expanded=true] .car{transform:rotate(90deg)}
 </style>
-<section class="band" style="padding-top:0"><div class="wrap">
+<section class="band" id="secGroup" style="padding-top:0"><div class="wrap">
   <div class="row-h"><h2>통합 보기</h2><div class="gtabs" role="group" aria-label="묶는 기준" id="gtabs">
     <button data-g="detail" aria-pressed="true">세부사업별</button><button data-g="team" aria-pressed="false">팀별</button><button data-g="owner" aria-pressed="false">담당자별</button><button data-g="mok" aria-pressed="false">편성목별</button><button data-g="src" aria-pressed="false">재원별</button></div></div>
   <div class="mut" id="grpNote" style="margin-bottom:10px"></div>
@@ -182,7 +229,7 @@ tr.remsub>td{background:var(--soft);padding:4px 10px 16px}.remsub table td,.rems
 .pickcards{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
 .pickcards label{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:40px;font-size:15px}
 </style>
-<section class="band" style="background:var(--soft)"><div class="wrap">
+<section class="band" id="secDoc" style="background:var(--soft)"><div class="wrap">
   <div class="row-h"><h2>사업계획서용 예산 내역</h2><div class="acts"><button id="cpDoc" class="btn-p">표 복사 (한글·엑셀에 붙여넣기)</button><button id="xlDoc">엑셀 저장</button></div></div>
   <div class="mut">카드를 고르면 사업항목·산출기초·금액이 사업계획서 양식 순서로 정리돼요. 금액 단위는 천원이에요.</div>
   <div class="pickcards" id="docPick"></div>
@@ -255,37 +302,47 @@ tr.remsub>td{background:var(--soft);padding:4px 10px 16px}.remsub table td,.rems
 </div>
 
 <style>
-/* 2차 보강: 항목별 ★, 검색, 정렬, 메모, 알림 띠, 추이 그래프 */
-:root{--ln:light-dark(#0a7a5c,#33ab83)}
+/* 항목별 ★, 검색, 정렬, 메모, 지정 재원, 알림 띠, 추이 그래프 */
 .star[aria-pressed=mixed]{color:#e0a400;opacity:.5}
 .star.s{min-height:30px;font-size:17px;padding:0 6px 0 0;line-height:1;vertical-align:baseline}
 .mystar{color:#e0a400}
-.sortb{all:unset;cursor:pointer;white-space:nowrap}.sortb:focus-visible{outline:3px solid #7cc4ad;outline-offset:2px}
+.sortb{all:unset;cursor:pointer;white-space:nowrap}.sortb:focus-visible,.remb:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 .sortb::after{content:" ↕";font-size:11px;opacity:.45}
-th[aria-sort] .sortb{color:var(--ink)}th[aria-sort=descending] .sortb::after{content:" ▼";opacity:1}th[aria-sort=ascending] .sortb::after{content:" ▲";opacity:1}
-.tag.p{background:light-dark(#e3efff,#16283d);color:light-dark(#1d4f91,#a9cdfa)}
-.tag.d{background:light-dark(#ffe9c2,#3b2a0c);color:light-dark(#7a4300,#ffcf8a);font-weight:600}
-#srcBox{margin-bottom:14px;border:1px solid var(--line);border-radius:12px;padding:6px 14px 10px}
-#srcBox tr[data-go]{cursor:pointer}#srcBox tr[data-go]:hover td{background:var(--soft)}
-#srcNote{margin-top:6px;font-size:14px;color:#ffd58a}
-#srcNote button{min-height:30px;padding:2px 10px;font-size:13px;margin-left:6px;color:#ffd58a;border-color:#a8894a}
+th[aria-sort=descending] .sortb::after{content:" ▼";opacity:1;color:var(--p)}th[aria-sort=ascending] .sortb::after{content:" ▲";opacity:1;color:var(--p)}
 .srch{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:12px}.srch input{flex:1 1 260px;max-width:460px}
-#qRes{margin-bottom:14px;border:1px solid var(--line);border-radius:12px;padding:6px 12px 10px}
-#qRes tr[data-go]{cursor:pointer}#qRes tr[data-go]:hover td{background:var(--soft)}#qRes tfoot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
+#qRes,#srcBox{margin-bottom:14px;border:1px solid var(--line);border-radius:12px;padding:6px 14px 10px}
+#qRes tr[data-go],#srcBox tr[data-go]{cursor:pointer}#qRes tr[data-go]:hover td,#srcBox tr[data-go]:hover td{background:var(--soft)}
+#qRes tfoot td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:0}
 mark{background:light-dark(#fff1a8,#5a4a00);color:inherit;border-radius:3px;padding:0 1px}
+#cards{scroll-margin-top:84px}
 #tree{min-width:940px}#tree .dets{flex-wrap:nowrap;gap:6px}
 .tree tr.noteed td{background:var(--soft);padding:10px 12px 12px}
 .ne{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}.ne label{display:grid;gap:3px;font-size:13px;color:var(--mut)}.ne input{min-height:38px}.ne .pick{min-height:38px}
 .spark{display:block;margin-top:5px}
 .tp{outline:none;cursor:default}.tp:hover .d,.tp:focus .d{stroke:var(--ink)}
 .quick{display:flex;flex-wrap:wrap;gap:6px}.quick button{min-height:34px;padding:2px 10px;font-size:13px}.quick:empty{display:none}
-#planNote:empty{display:none}
 .foot{padding:18px max(5vw,16px) 30px;text-align:center;font-size:13px;color:var(--mut);border-top:1px solid var(--line)}
-#msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;width:max-content;max-width:min(720px,calc(100vw - 24px));margin:0;background:#10201c;color:#fff;border:1px solid #4d8a7c;border-radius:12px;padding:10px 10px 10px 16px;font-size:15px;line-height:1.45;box-shadow:0 8px 28px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center}
+#msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;width:max-content;max-width:min(720px,calc(100vw - 24px));margin:0;background:#15173a;color:#fff;border:1px solid #4b4fb5;border-radius:12px;padding:10px 10px 10px 16px;font-size:15px;line-height:1.45;box-shadow:0 8px 28px rgba(10,12,50,.32);display:flex;gap:10px;align-items:center}
 #msg:empty{display:none}
 #msg button{min-height:36px;padding:4px 12px;white-space:nowrap;flex:none}
-#msg .ta{background:var(--lime);color:var(--g);border-color:var(--lime)}
-#msg .tx{background:transparent;color:#cfe6dd;border:0;font-size:20px;padding:0 8px}
+#msg .ta{background:var(--amb);color:#1b1c3d;border-color:var(--amb)}
+#msg .tx{background:transparent;color:#c9cbf7;border:0;font-size:20px;padding:0 8px}
+/* 새 단장: 남색 바탕색에 맞춘 꼬리표·막대·표·단추 */
+.tag{border-radius:6px;padding:2px 7px}
+.tag.w{background:light-dark(#fde7e3,#3a1e18);color:light-dark(#b3321d,#ffab9c)}
+.tag.f{background:var(--tint);color:var(--p)}
+.tag.p{background:light-dark(#e2f5ee,#12322a);color:light-dark(#0a6b52,#7fe0bd)}
+.tag.d{background:light-dark(#ffe9c2,#3b2a0c);color:light-dark(#7a4300,#ffcf8a);font-weight:600}
+.bar{background:var(--tint)}.bar .b1{background:var(--p)}.bar .b2{background:color-mix(in srgb,var(--p) 42%,var(--bg))}
+.remsub thead th{border-bottom:1px solid var(--mut)}
+.note{border-left-color:var(--p)}
+.gtabs{border-radius:8px}.gtabs button[aria-pressed=true]{background:var(--pbg);color:#fff}
+.verdict{border:1.5px solid var(--ink);border-radius:16px}.verdict .big{color:var(--p)}
+.doc th{background:#eef0f6}.doc .sum td{background:#f6f7fb}
+.prev .ph i{background:#2d2f93}.prev th{background:#eceefa}
+.ed h3 .r{color:var(--p)}
+.plist button.it[aria-current=true]{border-color:var(--p);box-shadow:inset 4px 0 0 var(--p);background:var(--tint)}
+.acts>button:not(.btn-p):hover,.pick:hover,.bar2>button:hover{background:var(--soft)}.btn-p:hover{filter:brightness(1.15)}
 </style>
 <footer class="foot">Budget Desk · 만든이: SMARTVIBE EDU</footer>
 
@@ -426,7 +483,7 @@ function changedCount(c){const pl=latest(c).pl;if(!pl)return 0;const L=cardLeave
   return L.filter(l=>{const d=leafDelta(c,l.key,l.bud,l.com);return d.isNew||d.db||d.dc}).length+Object.keys(pl).filter(key=>!cur.has(key)).length}
 
 function renderFy(){const now=new Date().getFullYear();const cnt={};st.cards.forEach(c=>{const y=fyOf(c);cnt[y]=(cnt[y]||0)+1});const ys=new Set([now+1,now,now-1,st.fy,...st.cards.map(fyOf)]);
-  $('#fy').innerHTML=[...ys].sort((a,b)=>b-a).map(y=>`<option value="${y}"${y===st.fy?' selected':''} style="color:#000">${y}${cnt[y]?` (카드 ${cnt[y]})`:''}</option>`).join('')}
+  $('#fy').innerHTML=[...ys].sort((a,b)=>b-a).map(y=>`<option value="${y}"${y===st.fy?' selected':''}>${y} 회계연도${cnt[y]?` (카드 ${cnt[y]})`:''}</option>`).join('')}
 
 /* ---------- 사업관리카드목록 ---------- */
 const isCardList=rows=>rows.slice(0,6).some(r=>r&&r.some(c=>norm(c)==='단위과제카드번호'));
@@ -475,13 +532,16 @@ function addParsed(p,file){
 
 /* ---------- 요약 ---------- */
 function renderTop(){const cs=vis();const t={bud:0,com:0,spent:0,rem:0};let plan=0;cs.forEach(c=>{const x=viewTotal(c);for(const f in t)t[f]+=x[f];plan+=planSum(c)});
-  {const now=new Date(),el=$('#dday');if(el){if(st.fy===now.getFullYear()){const d=Math.ceil((new Date(st.fy,11,31)-now)/864e5);el.textContent=`${st.fy}년 연말까지 ${d}일 · 지금쯤 기대 집행률 ${paceExp()}%`+(d<=45&&t.rem>0?` · 잔액 ${big(t.rem)}원 불용 주의`:'')}else el.textContent=''}}
-  if($('#remLbl'))$('#remLbl').textContent=st.remMode?'잔액 중심 보기 중 ✕':'잔액 중심으로 보기 ▾';
+  // 눈금자: 집행 막대와 '오늘' 표시(한 해 중 지금 위치 = 기대 집행률)
+  {const now=new Date(),cur=st.fy===now.getFullYear(),exp=paceExp(),td=$('#today'),d=Math.ceil((new Date(st.fy,11,31)-now)/864e5);
+   $('#dday').textContent=cur?`연말까지 ${d}일`+(d<=45&&t.rem>0?` · 잔액 ${big(t.rem)}원 불용 주의`:''):'';
+   td.hidden=!cur||!cs.length;if(cur){td.style.left=`calc(${exp}% - 1px)`;td.className='today'+(exp>86?' r':exp<14?' l':'');$('#todayLbl').textContent=`오늘 · 기대 집행률 ${exp}%`}}
+  if($('#remLbl'))$('#remLbl').textContent=st.remMode?'큰 순서로 보는 중\u00a0✕':'큰 순서로 보기\u00a0▾';
   $('#kBud').textContent=big(t.bud)+'원';$('#kCom').textContent=big(t.com)+'원';$('#kRem').textContent=big(t.rem)+'원';$('#kRate').textContent=pct(t.com,t.bud)+'%';
   $('#planNote').textContent=plan?`집행 예정 ${big(plan)}원을 반영하면 예상 잔액은 ${big(t.rem-plan)}원이에요.`:'';
-  const b=t.bud||1;$('#meter').innerHTML=`<i style="width:${t.spent/b*100}%;background:var(--lime)"></i><i style="width:${Math.max(0,t.com-t.spent)/b*100}%;background:#8fd0b8"></i>`;
+  const b=t.bud||1,w1=Math.max(0,Math.min(100,t.spent/b*100)),w2=Math.max(0,Math.min(100-w1,(t.com-t.spent)/b*100));$('#meter').innerHTML=`<i class="m1" style="width:${w1}%"></i><i class="m2" style="width:${w2}%"></i>`;
   if($('#vPlans').hidden){const dept=st.cards.find(c=>c.dept)?.dept;$('#sub').textContent=st.cards.length?(dept?dept+' · ':'')+st.fy+' 회계연도 · '+(st.mine?'내 예산 ':'')+cs.length+'개 카드':'예산현액 엑셀을 올리면 단위과제카드별로 정리돼요'}
-  renderFy();renderSrc();
+  renderFy();renderSrc();$('#snotes').hidden=!plan&&$('#srcNote').hidden;
   $('#fAll').setAttribute('aria-pressed',!st.mine);$('#fMine').setAttribute('aria-pressed',st.mine);
 }
 /* ---------- 재원: 자체 예산이 아닌 지정 재원(특교·국고·비법정)은 먼저 집행해야 해서 따로 챙긴다 ---------- */
@@ -497,7 +557,7 @@ function renderSrc(){const box=$('#srcBox'),note=$('#srcNote');if(!box||!note)re
    `<div class="mut" style="margin:4px 0 8px">특별교부금·국고처럼 자체 예산이 아닌 재원이에요. 사업항목 이름에 ‘특교’, ‘특별교부’, ‘국고’, ‘비법정’이 들어 있으면 지정 재원으로 봐요. 지정 재원 항목은 모두 ${t.n}개이고, 예산현액 ${won(t.bud)}원 중 ${won(t.com)}원을 집행했어요.</div>`+
    (R.length?`<div class="scroll"><table class="stack"><thead><tr><th>재원</th><th>잔액이 남은 항목</th><th>원가통계목</th><th class="num">예산현액</th><th class="num">집행</th><th class="num">잔액</th><th class="num">집행률</th></tr></thead><tbody>`+
     R.map(({c,l,s})=>{const pl=planOf(c,l.key);return `<tr data-go="${esc(c.id)}" data-gi="${esc(itemOf(l))}" data-gi2="${esc(item2Of(l))}" title="눌러서 상세 보기"><td><span class="tag d">${s}</span></td><td><span class="mut">${esc(c.name)}</span> › ${esc(leafName(l))}${pl?` <span class="tag p">집행 예정 ${esc(won(pl))}</span>`:''}</td><td><span class="mut">${esc(l.code)}</span> ${esc(l.codeName)}</td><td class="num">${won(l.bud)}</td><td class="num">${won(l.com)}</td><td class="num"><b>${won(l.rem)}</b>${pl?`<div class="mut" style="font-size:12px">예정 반영 ${won(l.rem-pl)}</div>`:''}</td><td class="num">${pct(l.com,l.bud)}%</td></tr>`}).join('')+`</tbody></table></div>`:'')}
-function barHTML(x){const b=x.bud||1;return `<div class="bar"><i style="width:${x.spent/b*100}%;background:var(--g)"></i><i style="width:${Math.max(0,x.com-x.spent)/b*100}%;background:#8fd0b8"></i></div>`}
+function barHTML(x){const b=x.bud||1;return `<div class="bar"><i class="b1" style="width:${x.spent/b*100}%"></i><i class="b2" style="width:${Math.max(0,x.com-x.spent)/b*100}%"></i></div>`}
 function flags(card){const L=viewLeaves(card),t=[],by={};L.forEach(l=>{const s=srcOf(l);if(s==='자체')return;by[s]=by[s]||{rem:0};if(l.rem>=1)by[s].rem+=l.rem});
   SRC3.forEach(s=>{if(by[s])t.push(by[s].rem>=1?`<span class="tag d" title="자체 예산이 아닌 지정 재원이에요. 먼저 집행하세요.">${s} 잔액 ${esc(big(by[s].rem))}원</span>`:`<span class="tag f" title="지정 재원에 남은 잔액이 없어요">${s} 잔액 없음</span>`)});
   if(L.some(l=>/변경사용|전용/.test(l.basis)))t.push('<span class="tag">변경 이력</span>');return t.join('')}
@@ -797,7 +857,13 @@ $('#file').addEventListener('change',e=>{handleFiles([...e.target.files]);e.targ
 const dz=$('#drop');['dragover','dragenter'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));
 ['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));
 document.addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])];if(f.length)handleFiles(f)});
-$('#remBtn').onclick=()=>{st.remMode=!st.remMode;renderTop();renderCards();if(st.remMode)$('#cards').scrollIntoView({behavior:'smooth',block:'start'})};
+/* 위쪽 도구 띠: 바로 가기, 지금 보는 곳 표시, 자판으로 엑셀 올리기 */
+$('#jump').addEventListener('click',e=>{const b=e.target.closest('[data-jump]');if(!b)return;const el=document.getElementById(b.dataset.jump);if(el&&!el.hidden)el.scrollIntoView({behavior:'smooth',block:'start'});else if(el)say('엑셀을 올리면 볼 수 있어요.')});
+if('IntersectionObserver' in window){const seen=new Map(),btns=[...document.querySelectorAll('#jump [data-jump]')];
+  const io=new IntersectionObserver(es=>{es.forEach(x=>seen.set(x.target.id,x.isIntersecting));const cur=btns.filter(b=>seen.get(b.dataset.jump)).pop();btns.forEach(b=>b.setAttribute('aria-current',b===cur))},{rootMargin:'-76px 0px -40% 0px'});
+  btns.forEach(b=>{const el=document.getElementById(b.dataset.jump);if(el)io.observe(el)})}
+$('#upLbl').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#file').click()}});
+$('#remBtn').onclick=()=>{st.remMode=!st.remMode;$('#remBtn').setAttribute('aria-expanded',st.remMode);renderTop();renderCards();if(st.remMode)$('#cards').scrollIntoView({behavior:'smooth',block:'start'})};
 $('#dPick').onchange=e=>{const v=e.target.value;st.noteOpen=null;if(!v){st.sel=null;st.item='';st.item2=''}else{const [id,it,i2]=v.split('\u0001');st.sel=id;st.item=it||'';st.item2=i2||''}renderCards();renderDetail()};
 $('#fy').onchange=e=>{st.fy=parseInt(e.target.value);st.sel=null;st.item=st.item2='';st.from=st.to='';st.noteOpen=null;save();all()};
 $('#fAll').onclick=()=>{st.mine=false;save();all()};$('#fMine').onclick=()=>{st.mine=true;save();all()};
@@ -1011,8 +1077,8 @@ function build(sec,P){
   const setRow=(tr,r)=>tr.replace(/rowAddr="\d+"/g,`rowAddr="${r}"`);
   const yr=(tr)=>mapCells(tr,(r,c,tc)=>r===0&&c===2?setTc(tc,P.year+'년'):r===0&&c===4?setTc(tc,(P.year-1)+'년'):null);
   const rows=P.rows||[];
-  const dataTr=trs[2];
-  const body=rows.map((x,i)=>setRow(mapCells(dataTr,(r,c,tc)=>setTc(tc,[x.name,x.src,x.calcA,k(x.amtA),x.calcB,k(x.amtB),k(x.amtA-x.amtB),x.note][c]??'')),2+i));
+  const firstTr=trs[2],restTr=trs.length>4?trs[3]:trs[2];
+  const body=rows.map((x,i)=>setRow(mapCells(i?restTr:firstTr,(r,c,tc)=>setTc(tc,[x.name,x.src,x.calcA,k(x.amtA),x.calcB,k(x.amtB),k(x.amtA-x.amtB),x.note][c]??'')),2+i));
   const tA=rows.reduce((a,x)=>a+x.amtA,0),tB=rows.reduce((a,x)=>a+x.amtB,0);
   const sumTr=setRow(mapCells(trs[trs.length-1],(r,c,tc)=>c===3?setTc(tc,k(tA)):c===5?setTc(tc,k(tB)):c===6?setTc(tc,k(tA-tB)):null),2+rows.length);
   const allTr=[yr(trs[0]),trs[1],...body,sumTr];const H=allTr.reduce((a,tr)=>a+Math.max(0,...[...tr.matchAll(/<hp:cellSz [^>]*height="(\d+)"/g)].map(m=>+m[1])),0);
@@ -1240,7 +1306,7 @@ async function exportAllHwpx(y){
 const planLeaves=c=>{const v=viewLeaves(c);return v.length?v:cardLeaves(c)};
 const savedTxt=p=>p.upd?`${fmtT(p.upd)} 자동 저장됨`:'고치는 대로 자동 저장돼요';
 
-function showView(v){const pl=v==='plans';$('#vStatus').hidden=pl;$('#vPlans').hidden=!pl;$('#topStatus').hidden=pl;$('#fyLbl').hidden=pl;$('#scopeSeg').hidden=pl;$('#upLbl').hidden=pl;
+function showView(v){const pl=v==='plans';$('#vStatus').hidden=pl;$('#vPlans').hidden=!pl;$('#topStatus').hidden=pl;$('#fyLbl').hidden=pl;$('#scopeSeg').hidden=pl;$('#upLbl').hidden=pl;$('#jump').hidden=pl;
   $('#tStatus').setAttribute('aria-pressed',!pl);$('#tPlans').setAttribute('aria-pressed',pl);$('#title').textContent=pl?'본예산 사업계획서':'과 예산 한눈에';
   $('#sub').textContent=pl?'예산요구 사업계획서를 쓰고, 점검하고, 한글 파일로 저장해요':$('#sub').textContent;if(pl){renderPlanList();renderEd()}else renderTop()}
 function routeHash(){showView(location.hash==='#plans'?'plans':'status')}
