@@ -303,9 +303,10 @@ tr.remsub>td{background:var(--soft);padding:4px 10px 16px}.remsub table td,.rems
 
 <style>
 /* 항목별 ★, 검색, 정렬, 메모, 지정 재원, 알림 띠, 추이 그래프 */
-.star[aria-pressed=mixed]{color:#e0a400;opacity:.5}
+.star[aria-pressed=mixed]{color:transparent;background:linear-gradient(90deg,#e0a400 50%,color-mix(in srgb,var(--mut) 55%,transparent) 50%);background-origin:content-box;-webkit-background-clip:text;background-clip:text}
 .star.s{min-height:30px;font-size:17px;padding:0 6px 0 0;line-height:1;vertical-align:baseline}
 .mystar{color:#e0a400}
+.selall{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 8px}.selall button:disabled{opacity:.45;cursor:default}
 .sortb{all:unset;cursor:pointer;white-space:nowrap}.sortb:focus-visible,.remb:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 .sortb::after{content:" ↕";font-size:11px;opacity:.45}
 th[aria-sort=descending] .sortb::after{content:" ▼";opacity:1;color:var(--p)}th[aria-sort=ascending] .sortb::after{content:" ▲";opacity:1;color:var(--p)}
@@ -620,7 +621,7 @@ function renderCards(){
   document.querySelectorAll('#cards thead th').forEach(th=>{const b=th.querySelector('[data-sort]');if(!b)return;if(srt&&srt.k===b.dataset.sort)th.setAttribute('aria-sort',srt.d>0?'ascending':'descending');else th.removeAttribute('aria-sort')});
   $('#cardsNote').innerHTML=!base.length?'':(st.remMode?'잔액 큰 순서예요. 잔액을 누르면 어디에 남았는지 펼쳐져요.':'머리글을 누르면 정렬, 잔액을 누르면 남은 항목, 행을 누르면 상세가 열려요.')+(srt||st.remMode?' <button id="remOff" style="min-height:34px;padding:2px 10px;font-size:14px">원래 순서로</button>':'');
   const zeroRow=st.remMode&&zero.length?`<tr><td colspan="7"><button id="zeroT" style="min-height:36px;font-size:14px">${st.showZero?'잔액 없는 카드 숨기기':`잔액 없는 카드 ${zero.length}개 보기`}</button></td></tr>`:'';
-  if(!list.length){tb.innerHTML=`<tr><td colspan="7"><div class="empty">${T.length&&base.length?`‘${esc(st.q)}’에 맞는 카드가 없어요.`:zeroRow?'잔액이 남은 카드가 없어요.':st.mine?'★ 표시한 카드가 없어요. 전체 보기에서 카드나 항목의 별을 눌러 내 예산을 표시하세요.':`${st.fy} 회계연도에 올린 엑셀이 없어요. 다른 연도는 위의 회계연도에서 고르세요.`}</div></td></tr>`+zeroRow;return}
+  if(!list.length){tb.innerHTML=`<tr><td colspan="7"><div class="empty">${T.length&&base.length?`‘${esc(st.q)}’에 맞는 카드가 없어요.`:zeroRow?'잔액이 남은 카드가 없어요.':st.mine?'★ 표시한 카드가 없어요. 전체 보기에서 카드나 항목의 빈 별(☆)을 눌러 내 예산(★)으로 표시하세요.':`${st.fy} 회계연도에 올린 엑셀이 없어요. 다른 연도는 위의 회계연도에서 고르세요.`}</div></td></tr>`+zeroRow;return}
   const exp=paceExp();
   tb.innerHTML=list.map(c=>{const x=viewTotal(c),p=prev(c),part=partial(c),ms=mineState(c),r=pct(x.com,x.bud),ps=planSum(c),open=!!st.remOpen?.has(c.id);
     let d='<span class="mut">첫 기록</span>';
@@ -628,7 +629,7 @@ function renderCards(){
       d=(dc?`<span class="dlt${dc>0?' up':''}">집행 ${dc>0?'+':'−'}${esc(big(Math.abs(dc)))}원</span>`:'<span class="dlt mut">집행 변동 없음</span>')+(db?`<br><span class="dlt">예산 ${db>0?'+':'−'}${esc(big(Math.abs(db)))}원</span>`:'')+(n?`<br><span class="dlt">항목 ${n}곳 변동</span>`:'')+`<div class="mut" style="font-size:12px">${esc(p.at)} 대비${part?' · 카드 전체 기준':''}</div>`+spark(c)}
     const low=x.bud>0&&r<exp-20?`<span class="tag w" title="지금 시점 기대 집행률 ${exp}%">집행 부진 (기대 ${exp}%)</span>`:'';
     const stg=part?'':(()=>{const S=cardStages(c);if(S.K.length<2&&!S.adj&&!S.bad)return '';return `<div class="mut" style="font-size:13px">${S.K.map(key=>esc(stageName(key))+' '+esc(big(S.tot[key]))).join(' → ')}${S.adj?` · 변경 ${S.adj>0?'+':''}${esc(big(S.adj))}`:''}</div>`+(S.bad?`<span class="tag w">단계 계산 ${S.bad}곳 다름</span>`:'')})();
-    return `<tr data-id="${esc(c.id)}"${st.sel===c.id?' style="background:var(--soft)"':''}><td><button class="star" data-star="${esc(c.id)}" aria-pressed="${ms==='all'?'true':ms==='some'?'mixed':'false'}" aria-label="내 예산 표시" title="${ms==='all'?'카드 전체가 내 예산이에요. 누르면 해제':ms==='some'?'일부 항목만 내 예산이에요. 누르면 카드 전체를 내 예산으로':'눌러서 카드 전체를 내 예산으로 표시'}">★</button></td>
+    return `<tr data-id="${esc(c.id)}"${st.sel===c.id?' style="background:var(--soft)"':''}><td><button class="star" data-star="${esc(c.id)}" aria-pressed="${ms==='all'?'true':ms==='some'?'mixed':'false'}" aria-label="내 예산 표시" title="${ms==='all'?'카드 전체가 내 예산이에요. 누르면 해제':ms==='some'?'일부 항목만 내 예산이에요. 누르면 카드 전체를 내 예산으로':'내 예산이 아니에요. 눌러서 카드 전체를 내 예산으로 표시'}">${ms==='none'?'☆':'★'}</button></td>
     <td class="nm"><b>${hl(c.name)}</b><div class="mut">${c.detail?hl(c.detail):'세부사업 미입력'}${c.owner?' · '+hl(c.owner):''}${c.cardNo?` · <span style="font-size:12px">${hl(c.cardNo)}</span>`:''}</div>${stg}${flags(c)}${low}${ms==='some'?`<span class="tag f">★ 내 항목 ${mineCount(c)}/${cardLeaves(c).length}</span>`:''}</td>
     <td class="num">${won(x.bud)}</td><td class="num">${won(x.com)}</td><td class="num"><button class="remb" data-rem="${esc(c.id)}" aria-expanded="${open}" title="잔액이 남은 항목 보기">${won(x.rem)} ${open?'▴':'▾'}</button>${ps?`<div class="mut" style="font-size:12px">예정 반영 ${won(x.rem-ps)}</div>`:''}</td><td><span class="num">${r}%</span>${barHTML(x)}</td><td>${d}</td></tr>`+(open?remSub(c):'')}).join('')+zeroRow;
 }
@@ -644,16 +645,19 @@ function stageTable(items){ // items: [{l,st,card}]
   const multi=new Set(items.map(x=>x.card.id)).size>1;
   const d=(a,b)=>a===b?'':`<div class="dlt ${a>b?'up':''}" style="${a<b?'color:var(--ok)':''}">${a>b?'+':''}${won(a-b)}</div>`;
   let lastCard=null;
-  return `<div class="scroll" style="margin-bottom:22px"><table class="tree" style="min-width:${560+K.length*130}px"><thead><tr><th>항목</th>${K.map(k=>`<th class="num">${esc(stageName(k))}</th>`).join('')}<th class="num">변경사용 등</th><th class="num">계산 결과</th><th class="num">예산현액</th><th>확인</th></tr></thead><tbody>`+
+  return `<div class="scroll" style="margin-bottom:22px"><table class="tree" style="min-width:${560+K.length*130}px"><thead><tr><th>${allStar(items)}항목</th>${K.map(k=>`<th class="num">${esc(stageName(k))}</th>`).join('')}<th class="num">변경사용 등</th><th class="num">계산 결과</th><th class="num">예산현액</th><th>확인</th></tr></thead><tbody>`+
    items.map(x=>{let h='';if(multi&&x.card!==lastCard){lastCard=x.card;h=`<tr class="g"><td colspan="${K.length+5}">${esc(x.card.name)}</td></tr>`}
      return h+`<tr><td>${starBtn(x.card,[x.l.key])}${esc((x.l.level>=3&&x.l.path.length?strip(x.l.path[x.l.path.length-1])+' ':'')+strip(x.l.label))}<div class="mut" style="font-size:13px;padding-left:25px">${esc(x.l.codeName)}</div></td>${K.map((k,i)=>{const has=x.st.by[k]!=null;if(!has&&i>0)return `<td class="num"><span class="mut">–</span><div class="mut" style="font-size:12px">반영 없음</div></td>`;if(!has)return `<td class="num"><span class="mut">0</span><div class="mut" style="font-size:12px">본예산 없음</div></td>`;const pv=i?x.col[K[i-1]]:null;return `<td class="num">${won(x.col[k])}${i?(x.col[k]===pv?'<div class="mut" style="font-size:12px">다시 적음 · 변동 없음</div>':d(x.col[k],pv)):''}</td>`}).join('')}<td class="num">${x.st.adjSum?(x.st.adjSum>0?'+':'')+won(x.st.adjSum):'–'}${x.st.adj.length?`<div class="mut" style="font-size:12px">${esc(x.st.adj.map(a=>a.tag).join(', '))}</div>`:''}</td><td class="num">${won(x.calc)}</td><td class="num"><b>${won(x.l.bud)}</b></td><td>${x.ok?'<span class="ok" style="font-size:14px">일치</span>':`<span class="tag w">차이 ${esc(won(x.l.bud-x.calc))}</span>`}${x.st.unk?'<div class="mut" style="font-size:12px">해석 못 한 줄 있음</div>':''}</td></tr>`}).join('')+
    `</tbody><tfoot><tr class="g"><td><b>합계</b></td>${K.map((k,i)=>`<td class="num"><b>${won(tot[k])}</b>${i?d(tot[k],tot[K[i-1]]):''}</td>`).join('')}<td class="num"><b>${adj?(adj>0?'+':'')+won(adj):'–'}</b></td><td class="num"><b>${won(items.reduce((a,x)=>a+x.calc,0))}</b></td><td class="num"><b>${won(items.reduce((a,x)=>a+x.l.bud,0))}</b></td><td>${bad?`<span class="tag w">${bad}곳 다름</span>`:'<span class="ok" style="font-size:14px">모두 일치</span>'}</td></tr></tfoot></table></div>`}
 const DLK=['policy','unit','detail','team','owner'];
 // 한 번 적은 값은 다음 카드에서 고르기만 하면 되도록 모아 둔다
 const knownVals=f=>[...new Set([...st.cards.map(c=>(c[f]||'').trim()),...(f==='team'?st.plans.map(p=>(p.team||'').trim()):[])].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
-let starReg=[];
+let starReg=[],starAll=[];
+// 보이는 항목 전체 선택·해제: 표 머리글의 별과 '전체 선택/전체 해제' 단추
+function allStar(items){if(!items.length)return '';const n=items.filter(x=>isMine(x.card,x.l.key)).length,s=!n?'false':n===items.length?'true':'mixed';
+  return `<button class="star s" data-all="t" aria-pressed="${s}" aria-label="보이는 항목 모두 선택 또는 해제" title="${s==='true'?'보이는 항목이 모두 내 예산이에요. 누르면 모두 해제':'눌러서 보이는 항목을 모두 내 예산으로 표시'}">${s==='false'?'☆':'★'}</button>`}
 function starBtn(card,keys){const n=keys.filter(key=>isMine(card,key)).length,s=!n?'false':n===keys.length?'true':'mixed';starReg.push({card,keys});
-  return `<button class="star s" data-sr="${starReg.length-1}" aria-pressed="${s}" aria-label="내 예산 표시" title="${s==='true'?'내 예산이에요. 누르면 해제':s==='mixed'?'일부만 내 예산이에요. 누르면 모두 표시':'눌러서 내 예산으로 표시'}">★</button>`}
+  return `<button class="star s" data-sr="${starReg.length-1}" aria-pressed="${s}" aria-label="내 예산 표시" title="${s==='true'?'내 예산이에요. 누르면 해제':s==='mixed'?'일부만 내 예산이에요. 누르면 모두 표시':'내 예산이 아니에요. 눌러서 내 예산으로 표시'}">${s==='false'?'☆':'★'}</button>`}
 const descKeys=n=>{const o=[];const w=x=>{if(x.code&&LKEY.get(x))o.push(LKEY.get(x));x.kids.forEach(w)};w(n);return o};
 function noteRow(card,key,n){const nt=noteOf(card,key)||{},full=esc(card.id+'|'+key);
   return `<tr class="noteed"><td colspan="7"><div class="ne"><label>집행 예정액 (원)<input data-np="${full}" inputmode="numeric" value="${nt.plan?won(nt.plan):''}" placeholder="예: 5,000,000" style="width:11em"></label><label style="flex:1 1 240px">메모<input data-nm="${full}" value="${esc(nt.memo||'')}" placeholder="예: 12월 둘째 주 지급 예정" style="width:100%"></label>${n.rem>0?`<button class="pick" data-nfill="${full}" data-v="${n.rem}">잔액 전액 ${won(n.rem)}</button>`:''}<button class="pick" data-nclose="1">닫기</button></div><div class="mut" style="font-size:13px;margin-top:4px"><b data-nprev data-rem="${n.rem}" style="color:var(--ink)">${notePrev(n.rem,nt.plan||0)}</b>적는 대로 저장돼요. 닫으면 잔액 아래에 ‘예정 반영’ 잔액이 함께 보여요. 칸을 비우면 지워져요.</div></td></tr>`}
@@ -677,7 +681,7 @@ function renderDetail(){
   const targets=c?[c]:cs;const rows=[];const multi=targets.length>1;let anyDelta=false;
   const inItem=(n)=>!st.item||strip(n.label)===st.item;
   targets.forEach(card=>{const G=viewGroups(card),LM=new Map(viewLeaves(card).map(l=>[l.key,l]));if(latest(card).pl)anyDelta=true;
-    if(multi){const t=viewTotal(card),ms=mineState(card);rows.push(`<tr class="g"><td colspan="2" style="font-size:17px"><button class="star s" data-star="${esc(card.id)}" aria-pressed="${ms==='all'?'true':ms==='some'?'mixed':'false'}" aria-label="카드 전체를 내 예산으로 표시" title="카드 전체를 내 예산으로 표시하거나 해제">★</button>${esc(card.name)}${partial(card)?' <span class="tag f">내 항목만</span>':''}<div class="mut" style="font-weight:400;font-size:13px">${esc(card.detail||'세부사업 미입력')}</div></td><td class="num">${won(t.bud)}</td><td class="num">${won(t.com)}</td><td class="num">${won(t.rem)}</td><td class="num">${pct(t.com,t.bud)}%</td><td></td></tr>`)}
+    if(multi){const t=viewTotal(card),ms=mineState(card);rows.push(`<tr class="g"><td colspan="2" style="font-size:17px"><button class="star s" data-star="${esc(card.id)}" aria-pressed="${ms==='all'?'true':ms==='some'?'mixed':'false'}" aria-label="카드 전체를 내 예산으로 표시" title="카드 전체를 내 예산으로 표시하거나 해제">${ms==='none'?'☆':'★'}</button>${esc(card.name)}${partial(card)?' <span class="tag f">내 항목만</span>':''}<div class="mut" style="font-weight:400;font-size:13px">${esc(card.detail||'세부사업 미입력')}</div></td><td class="num">${won(t.bud)}</td><td class="num">${won(t.com)}</td><td class="num">${won(t.rem)}</td><td class="num">${pct(t.com,t.bud)}%</td><td></td></tr>`)}
     const walk=(n)=>{const lv=Math.min(n.level,4);const r=pct(n.com,n.bud);const key=n.code?LKEY.get(n):'';const full=key?card.id+'|'+key:'';
       const tags=(n.basis.match(/\[[^\]]+\]/g)||[]).map(t=>`<span class="tag${/변경|전용/.test(t)?' w':''}">${esc(t.slice(1,-1))}</span>`).join('');
       const basis=n.basis.replace(/\[[^\]]+\]/g,'').trim();
@@ -689,10 +693,12 @@ function renderDetail(){
     G.forEach(g=>{const kids=g.kids.filter(inItem).filter(n=>!st.item2||n.kids.some(ch=>strip(ch.label)===st.item2)||strip(n.label)===st.item2);if(!kids.length)return;const GL=leaves([{...g,kids}]).filter(leafIn);const sum=f=>GL.reduce((a,n)=>a+n[f],0);
       rows.push(`<tr class="g"><td colspan="2" style="${multi?'padding-left:14px;font-weight:600':''}">${g.mok?'['+esc(g.mok)+'] ':''}${esc(g.label)}</td><td class="num">${won(sum('bud'))}</td><td class="num">${won(sum('com'))}</td><td class="num">${won(sum('rem'))}</td><td class="num">${pct(sum('com'),sum('bud'))}%</td><td></td></tr>`);kids.forEach(walk)})});
   $('#tree tbody').innerHTML=rows.join('')||'<tr><td colspan="7"><div class="empty">보여 줄 항목이 없어요.</div></td></tr>';
-  $('#treeNote').textContent='항목 앞의 ★은 내 예산 표시예요(사업항목의 ★은 아래 항목을 한꺼번에). ‘메모’에 집행 예정액을 적어 두면 예정 반영 잔액이 보여요.'+(anyDelta?' 예산현액·집행 아래 작은 숫자는 지난 업로드 이후 바뀐 금액이에요.':'');
+  $('#treeNote').textContent='항목 앞의 채운 별(★)은 내 예산, 빈 별(☆)은 내 예산이 아닌 항목이에요. 별을 누르면 바뀌고, 사업항목의 별은 아래 항목을 한꺼번에 바꿔요. ‘메모’에 집행 예정액을 적어 두면 예정 반영 잔액이 보여요.'+(anyDelta?' 예산현액·집행 아래 작은 숫자는 지난 업로드 이후 바뀐 금액이에요.':'');
   const items=[];targets.forEach(card=>viewLeaves(card).forEach(l=>{if(leafIn(l))items.push({l,st:stagesOf(l),card})}));
+  starAll=items;const nMine=items.filter(x=>isMine(x.card,x.l.key)).length;
+  const selRow=items.length?`<div class="selall"><span class="mut">내 예산 표시: 보이는 항목 ${items.length}개 중 <b style="color:var(--ink)">${nMine}개</b></span><button class="pick" data-all="1"${nMine===items.length?' disabled':''}>★ 전체 선택</button><button class="pick" data-all="0"${nMine?'':' disabled'}>☆ 전체 해제</button></div>`:'';
   const lb=c&&!st.item&&!partial(c)&&c.listBon!=null?(()=>{const sb=items.reduce((a,x)=>a+(x.st.by['본예산']||0),0);return `<div class="${Math.abs(sb-c.listBon)<1000?'note':'warn'}" style="margin:0 0 8px">사업관리카드목록 본예산 ${won(c.listBon)}원 · 최종예산 ${won(c.listFinal)}원 / 산출기초로 계산한 본예산 ${won(sb)}원${Math.abs(sb-c.listBon)<1000?' (일치)':' (다름: 산출기초의 본예산 줄을 확인하세요)'}</div>`})():'';
-  $('#stageBox').innerHTML=`<h3 style="margin:4px 0 6px">추경 단계별 예산</h3>${lb}<div class="mut" style="margin-bottom:8px">산출기초의 꼬리표로 계산했어요. 꼬리표 없는 줄은 본예산, [추경N] 줄은 그 추경 뒤 금액, [변경사용증·감]은 늘고 준 금액이에요. 추경 줄이 없는 항목은 ‘반영 없음’으로 보이고, 합계에는 직전 금액 그대로 들어가요. 추경 열은 카드 안 어느 항목에든 그 추경이 있으면 생겨요. 항목 앞의 ★을 누르면 그 항목만 내 예산으로 표시돼요.</div>`+stageTable(items);
+  $('#stageBox').innerHTML=`<h3 style="margin:4px 0 6px">추경 단계별 예산</h3>${lb}<div class="mut" style="margin-bottom:8px">산출기초의 꼬리표로 계산했어요. 꼬리표 없는 줄은 본예산, [추경N] 줄은 그 추경 뒤 금액, [변경사용증·감]은 늘고 준 금액이에요. 추경 줄이 없는 항목은 ‘반영 없음’으로 보이고, 합계에는 직전 금액 그대로 들어가요. 추경 열은 카드 안 어느 항목에든 그 추경이 있으면 생겨요. 채운 별(★)은 내 예산, 빈 별(☆)은 아닌 항목이고, 별을 누르면 바뀌어요.</div>${selRow}`+stageTable(items);
   if(c)$('#snapBox').innerHTML=trendChart(c);else $('#snapBox').hidden=true;
 }
 
@@ -917,6 +923,9 @@ $('#meta').addEventListener('input',e=>{const c=st.cards.find(x=>x.id===st.sel);
 $('#tree').addEventListener('click',e=>{const b=e.target.closest('.pick');if(!b||!(b.dataset.from||b.dataset.to))return;if(b.dataset.from)st.from=b.dataset.from;if(b.dataset.to)st.to=b.dataset.to;renderSelects();judge();say(b.dataset.from?'보내는 항목을 골랐어요. 받을 항목의 ‘여기로’를 누르세요.':'받는 항목을 골랐어요. 아래 판단 결과를 확인하세요.');if(st.from&&st.to)$('#judgeSec').scrollIntoView({behavior:'smooth'})});
 // 항목별 ★, 집행 예정액·메모
 $('#detailSec').addEventListener('click',e=>{
+  const ab=e.target.closest('[data-all]');if(ab){if(!starAll.length)return;const on=ab.dataset.all==='1'||(ab.dataset.all==='t'&&ab.getAttribute('aria-pressed')!=='true'),before=snapAll(),by=new Map(),n=starAll.length;
+    starAll.forEach(x=>{if(!by.has(x.card))by.set(x.card,[]);by.get(x.card).push(x.l.key)});by.forEach((keys,card)=>setMine(card,keys,on));save();all();
+    say(on?`보이는 항목 ${n}개를 모두 내 예산(★)으로 표시했어요.`:`보이는 항목 ${n}개의 내 예산 표시를 모두 해제했어요.`,()=>restoreAll(before));return}
   const sb=e.target.closest('[data-sr]');if(sb){const r=starReg[+sb.dataset.sr];if(!r)return;const i=sb.dataset.sr,inTree=!!sb.closest('#tree');setMine(r.card,r.keys,sb.getAttribute('aria-pressed')!=='true');save();all();document.querySelector(`${inTree?'#tree':'#stageBox'} [data-sr="${i}"]`)?.focus({preventScroll:true});return}
   const cs=e.target.closest('[data-star]');if(cs){toggleCardStar(cs.dataset.star);return}
   const nb=e.target.closest('[data-note]');if(nb){st.noteOpen=st.noteOpen===nb.dataset.note?null:nb.dataset.note;renderDetail();if(st.noteOpen)document.querySelector('#tree [data-np]')?.focus({preventScroll:true});return}
